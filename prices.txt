@@ -15,7 +15,7 @@ WhatsApp = +996550501646
 # Ваше имя в Telegram без @. На сайте появится кнопка «Telegram». Можно оставить пустым
 Telegram =
 # Адрес скрипта, который присылает вам заявки. Как его получить: папка zayavki, файл README.md
-Скрипт заявок =
+Скрипт заявок = https://divine-waterfall-b958.kylychbekuuluelaman2002.workers.dev
 Адрес =
 Город = Ош
 Валюта = сом
