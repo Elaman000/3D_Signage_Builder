@@ -4,8 +4,9 @@ const CFG = window.SIGN_CONFIG, P = CFG.prices;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const n1 = v => String(Math.round(v * 10) / 10).replace('.', ',');
-const money = v => Math.round(v).toLocaleString('ru-RU') + ' ' + CFG.currency;
+const n1 = v => String(Math.round(v * 10) / 10).replace('.', LANG() === 'en' ? '.' : ',');
+const thou = v => Math.round(v).toLocaleString(LANG() === 'en' ? 'en-US' : 'ru-RU');
+const money = v => thou(v) + ' ' + T(CFG.currency);
 const r3 = v => Math.round(v * 1000) / 1000;
 const PREVIEW = /claude/.test(location.hostname) || !!window.claude; // предпросмотр: скачивание файлов там запрещено
 const MASTER = /[?&]master/.test(location.search);                   // ?master — кнопка файла для резки
@@ -20,7 +21,7 @@ const LIGHTS = [
   ['pixels', 'Открытые диоды', 'Яркие точки на лице буквы, видно даже днём.'],
   ['neon', 'Неон по контуру', 'Гибкий неон повторяет край буквы.']
 ];
-const LNAME = Object.fromEntries(LIGHTS.map(l => [l[0], l[1]]));
+const LNAME = k => T(LIGHTS.find(l => l[0] === k)[1]);
 const LAYOUTS = [
   ['center', 'Одна строка по центру', { rows: [0], al: 0 }],
   ['left', 'Одна строка слева', { rows: [0], al: -1 }],
@@ -39,8 +40,8 @@ const DEF = {
   step: 1, auto: true, fill: 86, night: false, view: 14, zoom: false, sel: 0, layout: 'center',
   wall: { kind: 'parapet', w: 600, h: 120, color: '#4a4e52', tex: 'smooth' },
   it: [
-    { text: 'Кофейня', font: 'montserrat', size: 50, gap: 0, face: '#ffffff', dx: 0, dy: 0 },
-    { text: 'выпечка и завтраки', font: 'rubik', size: 18, gap: 0, face: '#ffffff', dx: 0, dy: 0 },
+    { text: T('Кофейня'), font: 'montserrat', size: 50, gap: 0, face: '#ffffff', dx: 0, dy: 0 },
+    { text: T('выпечка и завтраки'), font: 'rubik', size: 18, gap: 0, face: '#ffffff', dx: 0, dy: 0 },
     { icon: 'coffee', size: 60, face: '#ffffff', dx: 0, dy: 0 }
   ],
   side: '#2b2f33', depth: 8, light: 'none', led: '#ffffff',
@@ -268,13 +269,13 @@ function stageSvg(s, w, h, forExport) {
   const ink = s.night ? '#a9afba' : '#ffffff', cut = s.night ? '#5b82ff' : '#2457FF';
   const badge = (x, y, t, rot) => { const bw = (t.length * 7.3 + 14) * px, bh = 21 * px; return `<g transform="translate(${x} ${y})${rot ? ' rotate(-90)' : ''}"><rect x="${-bw/2}" y="${-bh/2}" width="${bw}" height="${bh}" rx="${5*px}" fill="#2457FF"/><text text-anchor="middle" y="${4.6*px}" font-size="${13*px}" font-weight="600" fill="#fff">${t}</text></g>`; };
   let d = '';
-  if (!zoom) d += dim(0, -12*px, W.w, -12*px, `${n1(W.w)} см`, px, ink, -6) + dim(-12*px, 0, -12*px, W.h, `${n1(W.h)} см`, px, ink, -7);
+  if (!zoom) d += dim(0, -12*px, W.w, -12*px, T`${n1(W.w)} см`, px, ink, -6) + dim(-12*px, 0, -12*px, W.h, T`${n1(W.h)} см`, px, ink, -7);
   if (sc.pl.items.length && s.step > 1) {
     const y = (zoom ? box[1] + box[3] : W.h) + 14*px, x = zoom ? box[0] - 8*px : null;
-d += dim(b.x1, y, b.x2, y, '', px, ink, 18) + badge((b.x1 + b.x2) / 2, y + (forExport ? 14 : 16)*px, `вывеска ${n1(b.x2-b.x1)} × ${n1(b.y2-b.y1)} см`);
+d += dim(b.x1, y, b.x2, y, '', px, ink, 18) + badge((b.x1 + b.x2) / 2, y + (forExport ? 14 : 16)*px, T`вывеска ${n1(b.x2-b.x1)} × ${n1(b.y2-b.y1)} см`);
     const m = sc.pl.items.find(o => o.i === S.sel) || sc.pl.items[0], hx = m.x + m.g.w / 2 + 12 * px, hy = m.y + m.g.H / 2; // высота одной буквы
-d += dim(hx, hy - m.g.H, hx, hy, '', px * 1.02, s.night ? '#0B0B0C' : '#ffffff', 0).replace(/stroke-width="[^"]+"/, `stroke-width="${4*px}"`) + dim(hx, hy - m.g.H, hx, hy, '', px, cut, 0) + badge(hx + 19*px, m.y, `${n1(m.g.H)} см`, 1);
-    if (zoom) d += dim(x, b.y1, x, b.y2, `${n1(b.y2-b.y1)} см`, px, ink, -8);
+d += dim(hx, hy - m.g.H, hx, hy, '', px * 1.02, s.night ? '#0B0B0C' : '#ffffff', 0).replace(/stroke-width="[^"]+"/, `stroke-width="${4*px}"`) + dim(hx, hy - m.g.H, hx, hy, '', px, cut, 0) + badge(hx + 19*px, m.y, T`${n1(m.g.H)} см`, 1);
+    if (zoom) d += dim(x, b.y1, x, b.y2, T`${n1(b.y2-b.y1)} см`, px, ink, -8);
     else d += `<path d="M${b.x1} ${b.y2}V${y}M${b.x2} ${b.y2}V${y}" stroke="${cut}" stroke-width="${px}" stroke-dasharray="${4*px} ${4*px}" fill="none"/>`;
   }
   if (forExport && sc.pl.items.length) { // отступы от краёв стены
@@ -282,7 +283,7 @@ d += dim(hx, hy - m.g.H, hx, hy, '', px * 1.02, s.night ? '#0B0B0C' : '#ffffff',
     d += gap(0, b.x1, 0, n1(b.x1)) + gap(b.x2, W.w, 0, n1(W.w - b.x2)) + gap(0, b.y1, 1, n1(b.y1)) + gap(b.y2, W.h, 1, n1(W.h - b.y2));
   }
   const bg = forExport ? `<rect x="${vb[0]-vb[2]}" y="${vb[1]-vb[3]*2}" width="${vb[2]*3}" height="${vb[3]*5}" fill="${s.night ? '#1a1b1e' : '#6B7280'}"/>` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.map(r3).join(' ')}" ${forExport ? `width="${w}" height="${h}" font-family="Arial,sans-serif"` : 'role="img" aria-label="Макет вывески на стене"'}><defs>${sc.defs}</defs>${bg}${sc.svg}${d}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.map(r3).join(' ')}" ${forExport ? `width="${w}" height="${h}" font-family="Arial,sans-serif"` : `role="img" aria-label="${T('Макет вывески на стене')}"`}><defs>${sc.defs}</defs>${bg}${sc.svg}${d}</svg>`;
 }
 
 /* ---------- цена ---------- */
@@ -296,19 +297,19 @@ function price(s) {
     const one = o.g.H * rate * hk(o.g.H) * dk * (icon ? P.iconK : 1);
     for (const l of o.g.letters) { area += l.area; per += l.per; }
     cnt += o.g.letters.length; each.push({ i: o.i, n, one, H: o.g.H, w: o.g.letters.reduce((a, l) => a + l.w, 0) / o.g.letters.length });
-    rows.push([icon ? `Значок ${n1(o.g.H)} см` : `«${s.it[o.i].text.trim()}»: высота ${n1(o.g.H)} см, букв ${n} × ${money(one)}`, one * (n + marks * P.markK)]);
+    rows.push([icon ? T`Значок ${n1(o.g.H)} см` : T`«${s.it[o.i].text.trim()}»: высота ${n1(o.g.H)} см, букв ${n} × ${money(one)}`, one * (n + marks * P.markK)]);
   }
   const m2 = (b.x2 - b.x1) * (b.y2 - b.y1) / 1e4, watt = s.light === 'none' ? 0 : Math.max(5, area / 1e4 * P.powerWPerM2), far = s.ship.to === 'region', reg = REG(s.ship.region);
   if (cnt) {
-    if (s.stroke.on) rows.push([`Обводка ${n1(s.stroke.w)} см, ${n1(per / 100)} м`, per / 100 * P.strokePerM]);
-    if (s.back.type !== 'none') rows.push([`Подложка, ${n1(m2)} м²`, m2 * P.backingPerM2 * (s.back.type === 'contour' ? P.backingContourK : 1)]);
-    if (watt) { const u = Math.ceil(watt * 1.2 / P.powerUnitW); rows.push([`Блок питания, ${u} шт.`, u * P.powerUnitPrice]); }
-    if (!s.service) rows.push([`Без сервисной гарантии, −${n1(P.noWarranty * 100)} %`, -P.noWarranty * rows.reduce((a, r) => a + r[1], 0)]);
+    if (s.stroke.on) rows.push([T`Обводка ${n1(s.stroke.w)} см, ${n1(per / 100)} м`, per / 100 * P.strokePerM]);
+    if (s.back.type !== 'none') rows.push([T`Подложка, ${n1(m2)} м²`, m2 * P.backingPerM2 * (s.back.type === 'contour' ? P.backingContourK : 1)]);
+    if (watt) { const u = Math.ceil(watt * 1.2 / P.powerUnitW); rows.push([T`Блок питания, ${u} шт.`, u * P.powerUnitPrice]); }
+    if (!s.service) rows.push([T`Без сервисной гарантии, −${n1(P.noWarranty * 100)} %`, -P.noWarranty * rows.reduce((a, r) => a + r[1], 0)]);
     const made = rows.reduce((a, r) => a + r[1], 0);
-    if (made < P.minOrder) rows.push(['До минимального заказа', P.minOrder - made]);
-    if (far) rows.push([`Отправка: ${reg.name}`, reg.ship]);
-    if (s.mount.on) rows.push([far ? `Установка: ${reg.name}, от` : `Установка: ${CFG.city}`, ((far ? reg.mount : P.mountBase) + m2 * P.mountPerM2) * P.mountHeight[s.mount.h]]);
-    if (s.service) rows.push(['Сервисная гарантия на 1 год', 'входит в цену']);
+    if (made < P.minOrder) rows.push([T('До минимального заказа'), P.minOrder - made]);
+    if (far) rows.push([T`Отправка: ${T(reg.name)}`, reg.ship]);
+    if (s.mount.on) rows.push([far ? T`Установка: ${T(reg.name)}, от` : T`Установка: ${T(CFG.city)}`, ((far ? reg.mount : P.mountBase) + m2 * P.mountPerM2) * P.mountHeight[s.mount.h]]);
+    if (s.service) rows.push([T('Сервисная гарантия на 1 год'), T('входит в цену')]);
   }
   const total = rows.reduce((a, r) => a + (typeof r[1] === 'number' ? r[1] : 0), 0);
   return { rows, total: Math.round(total / 100) * 100, watt: Math.round(watt), b, items, each, open: rows.some(r => r[1] === null) };
@@ -328,62 +329,62 @@ const TABS = [
 ];
 let S, hist = [], last = '', fopen = false, fq = '', fcat = 'Все', view = 'home', tab = 'place', look = 'halo';
 const REG = id => CFG.regions.find(r => r.id === id);
-const q = t => t ? `<button type="button" class="q" data-tip="${esc(t)}" aria-label="Подсказка">?</button>` : '';
+const q = t => t ? `<button type="button" class="q" data-tip="${esc(t)}" aria-label="${T('Подсказка')}">?</button>` : '';
 const lab = (label, tip, id) => `<div class="lab">${id ? `<label for="${id}">${label}</label>` : `<span>${label}</span>`}${q(tip)}</div>`;
 const seg = (path, opts, cls = 'o3') => `<div class="opts ${cls}">${opts.map(([v, t]) => `<button type="button" data-set="${path}" data-v="${v}">${t}</button>`).join('')}</div>`;
 const inp = (path, step) => `<input type="number" id="${path}" inputmode="decimal" data-b="${path}" min="${limOf(path)[0]}" max="${limOf(path)[1]}" step="${step}">`;
 const num = (path, label, tip, step = 1) => `<div class="f">${lab(label, tip, path)}${inp(path, step)}</div>`;
 const rng = (path, label, tip, a, b, step = 1) => `<div class="f">${lab(label, tip, path)}<div class="rng"><input type="range" data-b="${path}" min="${a}" max="${b}" step="${step}" aria-label="${label}">${inp(path, step)}</div></div>`;
-const swatches = (path, label, list) => list.map(c => { const [h, t] = Array.isArray(c) ? c : [c, c]; return `<button type="button" data-set="${path}" data-v="${h}" style="background:${h}" aria-label="${label}: ${t}"></button>`; }).join('');
-const col = (path, label, tip, list) => `${lab(label, tip)}<div class="sw">${swatches(path, label, list)}<span class="own" data-tip="Свой цвет"><input type="color" data-b="${path}" aria-label="${label}: свой цвет"></span></div>`;
-const wallFields = () => `${seg('wall.kind', [['parapet', 'Парапет'], ['wall', 'Стена']], 'o2')}
-  <div class="two">${num('wall.w', 'Ширина, см', 'Меряйте только ровную часть, где встанут буквы.')}${num('wall.h', 'Высота, см', 'От нижнего до верхнего края свободного места.')}</div>
-  ${lab('Цвет стены в RGB', 'Код цвета из трёх чисел от 0 до 255. Не знаете код? Нажмите готовый цвет ниже.')}
-  <div class="three"><input type="color" data-b="wall.color" aria-label="Цвет стены">${['R', 'G', 'B'].map((c, i) => `<label><span>${c}</span><input type="number" id="rgb${c}" data-rgb="${i}" min="0" max="255" inputmode="numeric" aria-label="Цвет стены, ${c}"></label>`).join('')}</div>
-  <div class="sw">${swatches('wall.color', 'Цвет стены', WALLS)}</div>`;
-const names = () => { const a = active(S); return { 0: a.length > 1 ? 'Название' : 'Текст', 1: S.layout === 'two' ? 'Строка 2' : 'Подпись', 2: 'Значок' }; };
+const swatches = (path, label, list) => list.map(c => { const [h, t] = Array.isArray(c) ? [c[0], T(c[1])] : [c, c]; return `<button type="button" data-set="${path}" data-v="${h}" style="background:${h}" aria-label="${label}: ${t}"></button>`; }).join('');
+const col = (path, label, tip, list) => `${lab(label, tip)}<div class="sw">${swatches(path, label, list)}<span class="own" data-tip="${T('Свой цвет')}"><input type="color" data-b="${path}" aria-label="${T`${label}: свой цвет`}"></span></div>`;
+const wallFields = () => `${seg('wall.kind', [['parapet', T('Парапет')], ['wall', T('Стена')]], 'o2')}
+  <div class="two">${num('wall.w', T('Ширина, см'), T('Меряйте только ровную часть, где встанут буквы.'))}${num('wall.h', T('Высота, см'), T('От нижнего до верхнего края свободного места.'))}</div>
+  ${lab(T('Цвет стены в RGB'), T('Код цвета из трёх чисел от 0 до 255. Не знаете код? Нажмите готовый цвет ниже.'))}
+  <div class="three"><input type="color" data-b="wall.color" aria-label="${T('Цвет стены')}">${['R', 'G', 'B'].map((c, i) => `<label><span>${c}</span><input type="number" id="rgb${c}" data-rgb="${i}" min="0" max="255" inputmode="numeric" aria-label="${T('Цвет стены')}, ${c}"></label>`).join('')}</div>
+  <div class="sw">${swatches('wall.color', T('Цвет стены'), WALLS)}</div>`;
+const names = () => { const a = active(S); return { 0: a.length > 1 ? T('Название') : T('Текст'), 1: S.layout === 'two' ? T('Строка 2') : T('Подпись'), 2: T('Значок') }; };
 const selSeg = () => { const a = active(S); return a.length > 1 ? seg('sel', [...a].sort().map(x => [x, names()[x]]), a.length > 2 ? 'o3' : 'o2') : ''; };
 
 const BODY = {
-  place: () => `${wallFields()}${lab('Поверхность', 'Для кирпича и сайдинга часто берут подложку: она скрывает неровности.')}${seg('wall.tex', [['smooth', 'Гладкая'], ['brick', 'Кирпич'], ['panel', 'Композит'], ['siding', 'Сайдинг']], 'o2')}`,
+  place: () => `${wallFields()}${lab(T('Поверхность'), T('Для кирпича и сайдинга часто берут подложку: она скрывает неровности.'))}${seg('wall.tex', [['smooth', T('Гладкая')], ['brick', T('Кирпич')], ['panel', T('Композит')], ['siding', T('Сайдинг')]], 'o2')}`,
   scheme: () => `<div class="layouts" id="lay2"></div><div class="facts" id="facts"></div>
-    ${lab('Высота букв', 'Сайт смотрит на размер стены, схему и длину текста и берёт самую большую высоту, которая помещается.')}${seg('auto', [[true, 'Подобрать по стене'], [false, 'Задать вручную']], 'o2')}
-    <div id="autoF">${rng('fill', 'Сколько места занять, %', 'Чем меньше число, тем больше пустого места вокруг букв.', 30, 98)}</div>
-    <div id="manF">${selSeg()}${rng(`it.${S.sel}.size`, S.sel === 2 ? 'Высота значка, см' : 'Высота заглавной буквы, см', 'От неё считается цена: высота × цена за 1 см × количество букв.', 5, Math.max(60, Math.min(300, Math.round(S.wall.h))))}</div>
-    <details id="each"><summary>Размер каждой буквы</summary><table class="br"></table></details>
-    <details><summary>Точный сдвиг в сантиметрах</summary>${S.auto ? selSeg() : ''}<div class="two">${num(`it.${S.sel}.dx`, 'Вправо, см', 'Минус сдвигает влево.')}${num(`it.${S.sel}.dy`, 'Вниз, см', 'Минус сдвигает вверх.')}</div></details>`,
-  text: () => { const i = S.sel, it = S.it[i]; return selSeg() + (it.icon ? `${lab('Значок')}<div class="icons">${SIGN_ICONS.map(c => `<button type="button" data-set="it.2.icon" data-v="${c.id}" data-tip="${c.name}" aria-label="${c.name}">${iconSvg(c.id)}</button>`).join('')}</div>`
-    : `<div class="f">${lab('Что написать', 'До 40 знаков. Пробелы, точки и запятые бесплатны.', 'txt' + i)}<input type="text" id="txt${i}" data-b="it.${i}.text" maxlength="40" autocomplete="off"></div>
-    ${lab('Шрифт', 'Нажмите, чтобы открыть список. Если нужны ң, ө, ү, включите отбор «Есть ң ө ү».')}<div class="fsel"><button type="button" id="fbtn" aria-expanded="false" aria-controls="fbox" aria-label="Выбрать шрифт"></button>
-      <div id="fbox" hidden><input type="text" id="fq" placeholder="Найти шрифт" aria-label="Найти шрифт" autocomplete="off"><div class="cats">${['Все', 'Прямые', 'С засечками', 'Рукописные', 'Декоративные', 'Есть ң ө ү'].map(c => `<button type="button" data-fcat="${c}">${c}</button>`).join('')}</div><div id="flist"></div></div></div>
-    ${rng(`it.${i}.gap`, 'Расстояние между буквами, см', 'Прибавьте, если издалека буквы сливаются.', -3, 30, .5)}`); },
-  body: () => `${selSeg()}${col(`it.${S.sel}.face`, 'Цвет лица', 'Лицо — передняя часть буквы.', FACE)}
-    ${col('side', 'Цвет борта', 'Борт — боковая стенка. Поверните взгляд сбоку под вывеской, чтобы её увидеть.', FACE)}
-    ${rng('depth', 'Глубина буквы, см', 'Толщина буквы сбоку. Стандарт 8 см, глубже — дороже.', 2, 25)}
-    ${lab('Обводка', 'Цветной край вокруг букв. Помогает, если их цвет похож на стену.')}${seg('stroke.on', [[false, 'Нет'], [true, 'Есть']], 'o2')}
-    <div id="strokeF">${rng('stroke.w', 'Толщина обводки, см', '', .5, 10, .5)}${col('stroke.color', 'Цвет обводки', '', FACE)}</div>`,
-  light: () => `<div class="lt" id="lt"></div><div id="ledF">${col('led', 'Цвет света', 'Цвет диодов. Белое лицо покажет его точно, цветное изменит оттенок.', LEDS)}</div>`,
-  back: () => `${seg('back.type', [['none', 'Без подложки'], ['rect', 'Прямоугольник'], ['pill', 'Скруглённая'], ['contour', 'По контуру букв']], 'o2')}
-    <div id="backF">${rng('back.pad', 'Отступ от букв, см', 'Сколько панели видно вокруг букв.', 2, 80)}${col('back.color', 'Цвет подложки', '', FACE)}</div>`,
-  order: () => `${lab('Куда')}${seg('ship.to', [['city', CFG.city], ['region', 'Регион']], 'o2')}
-    <div id="regF"><div class="f">${lab('Регион', '', 'region')}<select id="region" data-b="ship.region">${CFG.regions.map(r => `<option value="${r.id}">${r.name}</option>`).join('')}</select></div>
-    <div class="f">${lab('Город или село', '', 'town')}<input type="text" id="town" data-b="ship.town" maxlength="60" autocomplete="off"></div></div>
+    ${lab(T('Высота букв'), T('Сайт смотрит на размер стены, схему и длину текста и берёт самую большую высоту, которая помещается.'))}${seg('auto', [[true, T('Подобрать по стене')], [false, T('Задать вручную')]], 'o2')}
+    <div id="autoF">${rng('fill', T('Сколько места занять, %'), T('Чем меньше число, тем больше пустого места вокруг букв.'), 30, 98)}</div>
+    <div id="manF">${selSeg()}${rng(`it.${S.sel}.size`, S.sel === 2 ? T('Высота значка, см') : T('Высота заглавной буквы, см'), T('От неё считается цена: высота × цена за 1 см × количество букв.'), 5, Math.max(60, Math.min(300, Math.round(S.wall.h))))}</div>
+    <details id="each"><summary>${T('Размер каждой буквы')}</summary><table class="br"></table></details>
+    <details><summary>${T('Точный сдвиг в сантиметрах')}</summary>${S.auto ? selSeg() : ''}<div class="two">${num(`it.${S.sel}.dx`, T('Вправо, см'), T('Минус сдвигает влево.'))}${num(`it.${S.sel}.dy`, T('Вниз, см'), T('Минус сдвигает вверх.'))}</div></details>`,
+  text: () => { const i = S.sel, it = S.it[i]; return selSeg() + (it.icon ? `${lab(T('Значок'))}<div class="icons">${SIGN_ICONS.map(c => `<button type="button" data-set="it.2.icon" data-v="${c.id}" data-tip="${T(c.name)}" aria-label="${T(c.name)}">${iconSvg(c.id)}</button>`).join('')}</div>`
+    : `<div class="f">${lab(T('Что написать'), T('До 40 знаков. Пробелы, точки и запятые бесплатны.'), 'txt' + i)}<input type="text" id="txt${i}" data-b="it.${i}.text" maxlength="40" autocomplete="off"></div>
+    ${lab(T('Шрифт'), T('Нажмите, чтобы открыть список. Если нужны ң, ө, ү, включите отбор «Есть ң ө ү».'))}<div class="fsel"><button type="button" id="fbtn" aria-expanded="false" aria-controls="fbox" aria-label="${T('Выбрать шрифт')}"></button>
+      <div id="fbox" hidden><input type="text" id="fq" placeholder="${T('Найти шрифт')}" aria-label="${T('Найти шрифт')}" autocomplete="off"><div class="cats">${['Все', 'Прямые', 'С засечками', 'Рукописные', 'Декоративные', 'Есть ң ө ү'].map(c => `<button type="button" data-fcat="${c}">${T(c)}</button>`).join('')}</div><div id="flist"></div></div></div>
+    ${rng(`it.${i}.gap`, T('Расстояние между буквами, см'), T('Прибавьте, если издалека буквы сливаются.'), -3, 30, .5)}`); },
+  body: () => `${selSeg()}${col(`it.${S.sel}.face`, T('Цвет лица'), T('Лицо — передняя часть буквы.'), FACE)}
+    ${col('side', T('Цвет борта'), T('Борт — боковая стенка. Поверните взгляд сбоку под вывеской, чтобы её увидеть.'), FACE)}
+    ${rng('depth', T('Глубина буквы, см'), T('Толщина буквы сбоку. Стандарт 8 см, глубже — дороже.'), 2, 25)}
+    ${lab(T('Обводка'), T('Цветной край вокруг букв. Помогает, если их цвет похож на стену.'))}${seg('stroke.on', [[false, T('Нет')], [true, T('Есть')]], 'o2')}
+    <div id="strokeF">${rng('stroke.w', T('Толщина обводки, см'), '', .5, 10, .5)}${col('stroke.color', T('Цвет обводки'), '', FACE)}</div>`,
+  light: () => `<div class="lt" id="lt"></div><div id="ledF">${col('led', T('Цвет света'), T('Цвет диодов. Белое лицо покажет его точно, цветное изменит оттенок.'), LEDS)}</div>`,
+  back: () => `${seg('back.type', [['none', T('Без подложки')], ['rect', T('Прямоугольник')], ['pill', T('Скруглённая')], ['contour', T('По контуру букв')]], 'o2')}
+    <div id="backF">${rng('back.pad', T('Отступ от букв, см'), T('Сколько панели видно вокруг букв.'), 2, 80)}${col('back.color', T('Цвет подложки'), '', FACE)}</div>`,
+  order: () => `${lab(T('Куда'))}${seg('ship.to', [['city', T(CFG.city)], ['region', T('Регион')]], 'o2')}
+    <div id="regF"><div class="f">${lab(T('Регион'), '', 'region')}<select id="region" data-b="ship.region">${CFG.regions.map(r => `<option value="${r.id}">${T(r.name)}</option>`).join('')}</select></div>
+    <div class="f">${lab(T('Город или село'), '', 'town')}<input type="text" id="town" data-b="ship.town" maxlength="60" autocomplete="off"></div></div>
     <div id="mseg"></div><p class="hint" id="mhint"></p>
-    <div id="mountF">${lab('Высота установки', 'Считайте от земли до низа вывески. Выше 4 м нужна вышка.')}${seg('mount.h', [['low', 'до 4 м'], ['mid', '4–8 м'], ['high', 'выше 8 м']])}</div>
-    <div class="f">${lab('Адрес или ссылка на карту', 'Подойдёт ссылка из 2ГИС или Google Карт.', 'addr')}<input type="text" id="addr" data-b="ship.addr" maxlength="200" autocomplete="off"></div>
-    ${lab('Сервисная гарантия', 'Гарантия на 1 год входит в цену. Без неё изготовление дешевле, но ремонт оплачивается отдельно.')}${seg('service', [[true, 'С гарантией на 1 год'], [false, `Без гарантии, −${n1(P.noWarranty * 100)} %`]], 'o2')}`
+    <div id="mountF">${lab(T('Высота установки'), T('Считайте от земли до низа вывески. Выше 4 м нужна вышка.'))}${seg('mount.h', [['low', T('до 4 м')], ['mid', T('4–8 м')], ['high', T('выше 8 м')]])}</div>
+    <div class="f">${lab(T('Адрес или ссылка на карту'), T('Подойдёт ссылка из 2ГИС или Google Карт.'), 'addr')}<input type="text" id="addr" data-b="ship.addr" maxlength="200" autocomplete="off"></div>
+    ${lab(T('Сервисная гарантия'), T('Гарантия на 1 год входит в цену. Без неё изготовление дешевле, но ремонт оплачивается отдельно.'))}${seg('service', [[true, T('С гарантией на 1 год')], [false, T`Без гарантии, −${n1(P.noWarranty * 100)} %`]], 'o2')}`
 };
 function buildPanel(top) { // форма на главной или открытый раздел конструктора
   if (view === 'home') {
     $('#panel').innerHTML = '';
-    $('#hform').innerHTML = `<h3>${S.step === 1 ? 'Где будет вывеска?' : 'Ваш макет сохранён'}</h3>${wallFields()}<button type="button" class="main" id="next">${S.step === 1 ? 'Выбрать расположение текста' : 'Открыть макет'}</button>`;
+    $('#hform').innerHTML = `<h3>${S.step === 1 ? T('Где будет вывеска?') : T('Ваш макет сохранён')}</h3>${wallFields()}<button type="button" class="main" id="next">${S.step === 1 ? T('Выбрать расположение текста') : T('Открыть макет')}</button>`;
     return sync();
   }
   $('#hform').innerHTML = '';
   const n = TABS.findIndex(t => t[0] === tab), t = TABS[n], nx = TABS[n + 1], p = $('#panel'), y = p.scrollTop;
-  $('#rail').innerHTML = TABS.map(x => `<button type="button" role="tab" data-tab="${x[0]}" aria-selected="${x[0] === tab}" aria-controls="panel">${ico(x[2])}${x[1]}</button>`).join('');
-  p.innerHTML = `<h2>${t[3]}</h2><p class="lead">${t[4]}</p>${BODY[tab]()}
-    ${nx ? `<button type="button" class="next" data-tab="${nx[0]}"><span>Дальше: ${nx[3].toLowerCase()}</span>${ico('arrow_forward')}</button>` : `<button type="button" class="next main" data-send><span>Отправить заявку</span>${ico('arrow_forward')}</button><button type="button" class="next" data-call><span>Заказать звонок</span>${ico('call')}</button><button type="button" class="next" id="reset"><span>Начать заново</span></button>`}`;
+  $('#rail').innerHTML = TABS.map(x => `<button type="button" role="tab" data-tab="${x[0]}" aria-selected="${x[0] === tab}" aria-controls="panel">${ico(x[2])}${T(x[1])}</button>`).join('');
+  p.innerHTML = `<h2>${T(t[3])}</h2><p class="lead">${T(t[4])}</p>${BODY[tab]()}
+    ${nx ? `<button type="button" class="next" data-tab="${nx[0]}"><span>${T`Дальше: ${T(nx[3]).toLowerCase()}`}</span>${ico('arrow_forward')}</button>` : `<button type="button" class="next main" data-send><span>${T('Отправить заявку')}</span>${ico('arrow_forward')}</button><button type="button" class="next" data-call><span>${T('Заказать звонок')}</span>${ico('call')}</button><button type="button" class="next" data-tourstart><span>${T('Показать подсказки')}</span>${ico('help_outline')}</button><button type="button" class="next" id="reset"><span>${T('Начать заново')}</span></button>`}`;
   p.scrollTop = top ? 0 : y;
   if (tab === 'scheme') layoutPics($('#lay2'));
   if (tab === 'text') fontPics();
@@ -392,18 +393,18 @@ function buildPanel(top) { // форма на главной или открыт
 }
 const iconSvg = id => { const g = geom({ icon: id, size: 24 }), r = Math.max(g.w, 24) / 2; return `<svg viewBox="${-r} ${-r} ${2*r} ${2*r}" aria-hidden="true"><path fill="currentColor" d="${g.d}"/></svg>`; };
 const fontRow = (f, t) => { // название, набранное самим шрифтом
-  let g = geom({ text: t, font: f.id, size: 20, gap: 0 }); const bad = g.miss; if (!g.d) g = geom({ text: 'Вывеска', font: f.id, size: 20, gap: 0 });
-  return `<svg viewBox="${-g.w/2} ${g.top} ${Math.max(g.w, 60)} ${g.bot-g.top}" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><path fill="currentColor" d="${g.d}"/></svg><small>${f.name}${bad ? `, нет «${esc(bad)}»` : ''}</small>`; };
+  let g = geom({ text: t, font: f.id, size: 20, gap: 0 }); const bad = g.miss; if (!g.d) g = geom({ text: T('Вывеска'), font: f.id, size: 20, gap: 0 });
+  return `<svg viewBox="${-g.w/2} ${g.top} ${Math.max(g.w, 60)} ${g.bot-g.top}" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><path fill="currentColor" d="${g.d}"/></svg><small>${f.name}${bad ? T`, нет «${esc(bad)}»` : ''}</small>`; };
 let fio = null;
 function fontPics() { // раскрывающийся список шрифтов
   const el = $('#fbtn'); if (!el) return;
-  const i = S.sel, t = S.it[i].text.trim().slice(0, 16) || 'Вывеска', cur = SIGN_FONTS.find(f => f.id === S.it[i].font);
+  const i = S.sel, t = S.it[i].text.trim().slice(0, 16) || T('Вывеска'), cur = SIGN_FONTS.find(f => f.id === S.it[i].font);
   el.innerHTML = `<span>${fontRow(cur, t)}</span>${ico('expand_more')}`; el.setAttribute('aria-expanded', fopen); $('#fbox').hidden = !fopen;
   fio?.disconnect(); if (!fopen) return;
   const list = SIGN_FONTS.filter(f => (fcat === 'Все' || (fcat === 'Есть ң ө ү' ? f.kg : f.cat === fcat)) && f.name.toLowerCase().includes(fq.toLowerCase().trim()));
   document.querySelectorAll('[data-fcat]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fcat === fcat));
   const box = $('#flist'), top = box.scrollTop;
-  box.innerHTML = list.map(f => `<button type="button" data-set="it.${i}.font" data-v="${f.id}"><small>${f.name}</small></button>`).join('') || '<p class="hint" style="margin:12px 4px">Такого шрифта нет. Измените запрос.</p>';
+  box.innerHTML = list.map(f => `<button type="button" data-set="it.${i}.font" data-v="${f.id}"><small>${f.name}</small></button>`).join('') || `<p class="hint" style="margin:12px 4px">${T('Такого шрифта нет. Измените запрос.')}</p>`;
   box.scrollTop = top;
   fio = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; fio.unobserve(e.target); const f = SIGN_FONTS.find(x => x.id === e.target.dataset.v); loadFont(f.id).then(ok => { if (ok) e.target.innerHTML = fontRow(f, t); }); }), { root: box, rootMargin: '200px' });
   box.querySelectorAll('button').forEach(b => fio.observe(b));
@@ -416,11 +417,11 @@ let litKey = '';
 const lkey = () => view + tab + S.led + S.it[0].face + S.side + (view === 'home' ? look + S.it[0].text + S.it[0].font + S.wall.color + S.wall.tex : '');
 function lightPics() {
   litKey = lkey();
-  if (view === 'app') { if ($('#lt')) $('#lt').innerHTML = LIGHTS.map(l => `<button type="button" data-set="light" data-v="${l[0]}">${lit(l[0], 'q' + l[0], 150, 74)}<span>${l[1]}</span></button>`).join(''); return; }
+  if (view === 'app') { if ($('#lt')) $('#lt').innerHTML = LIGHTS.map(l => `<button type="button" data-set="light" data-v="${l[0]}">${lit(l[0], 'q' + l[0], 150, 74)}<span>${T(l[1])}</span></button>`).join(''); return; }
   // на главной: название клиента в выбранном свечении
   const s = clone(S); Object.assign(s, { layout: 'center', light: look, night: true, view: 18, fill: 74 }); s.wall.w = 340; s.wall.h = 200; s.back.type = 'none'; s.stroke.on = false;
-  if (!s.it[0].text.trim()) s.it[0].text = 'Вывеска'; if (lum(s.it[0].face) < .15) s.it[0].face = '#ffffff'; fit(s);
-  const c = scene(s, 'g'); $('#lview').innerHTML = `<svg viewBox="0 0 340 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Ваша вывеска, свечение: ${LNAME[look].toLowerCase()}"><defs>${c.defs}</defs>${c.svg}</svg>`;
+  if (!s.it[0].text.trim()) s.it[0].text = T('Вывеска'); if (lum(s.it[0].face) < .15) s.it[0].face = '#ffffff'; fit(s);
+  const c = scene(s, 'g'); $('#lview').innerHTML = `<svg viewBox="0 0 340 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${T`Ваша вывеска, свечение: ${LNAME(look).toLowerCase()}`}"><defs>${c.defs}</defs>${c.svg}</svg>`;
   document.querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-pressed', b.dataset.look === look));
 }
 function sync() { // значения полей из состояния
@@ -432,25 +433,25 @@ function sync() { // значения полей из состояния
   const h = (id, v) => { const e = $(id); if (e) e.hidden = v; };
   h('#autoF', !S.auto); h('#manF', S.auto); h('#regF', S.ship.to !== 'region');
   if ($('#mseg')) { const far = S.ship.to === 'region', reg = REG(S.ship.region), k = far + '|' + S.mount.on;
-    if ($('#mseg').dataset.k !== k) { $('#mseg').dataset.k = k; $('#mseg').innerHTML = seg('mount.on', far ? [[false, 'Только отправка'], [true, 'Отправка и установка']] : [[true, 'С установкой'], [false, 'Без установки']], 'o2'); $('#mseg').querySelectorAll('[data-set]').forEach(e => e.setAttribute('aria-pressed', String(S.mount.on) === e.dataset.v)); }
-    $('#mhint').textContent = far ? `Установка в регионе от ${money(reg.mount)}. ${reg.ship === null ? 'Стоимость отправки уточнит менеджер.' : `Отправка ${money(reg.ship)}.`}` : ''; h('#mhint', !far); }
+    if ($('#mseg').dataset.k !== k) { $('#mseg').dataset.k = k; $('#mseg').innerHTML = seg('mount.on', far ? [[false, T('Только отправка')], [true, T('Отправка и установка')]] : [[true, T('С установкой')], [false, T('Без установки')]], 'o2'); $('#mseg').querySelectorAll('[data-set]').forEach(e => e.setAttribute('aria-pressed', String(S.mount.on) === e.dataset.v)); }
+    $('#mhint').textContent = far ? T`Установка в регионе от ${money(reg.mount)}. ${reg.ship === null ? T('Стоимость отправки уточнит менеджер.') : T`Отправка ${money(reg.ship)}.`}` : ''; h('#mhint', !far); }
   h('#strokeF', !S.stroke.on); h('#ledF', S.light === 'none'); h('#backF', S.back.type === 'none'); h('#mountF', !S.mount.on);
   $('#zoom').setAttribute('aria-pressed', S.zoom); $('#undo').disabled = hist.length < 2; $('#fit').hidden = S.auto; $('#center').hidden = !S.it.some(i => i.dx || i.dy);
 }
 function warnings(p) {
   const w = [], bg = S.back.type === 'none' ? S.wall.color : S.back.color, W = S.wall;
-  if (!p.items.length) w.push(['Напишите текст, чтобы увидеть вывеску и цену.', 'text', 'Написать']);
-  if (p.items.length && (p.b.x1 < -.5 || p.b.y1 < -.5 || p.b.x2 > W.w + .5 || p.b.y2 > W.h + .5)) w.push(['Вывеска выходит за край стены.', '', 'Вписать']);
+  if (!p.items.length) w.push([T('Напишите текст, чтобы увидеть вывеску и цену.'), 'text', T('Написать')]);
+  if (p.items.length && (p.b.x1 < -.5 || p.b.y1 < -.5 || p.b.x2 > W.w + .5 || p.b.y2 > W.h + .5)) w.push([T('Вывеска выходит за край стены.'), '', T('Вписать')]);
   for (const o of p.items) {
-    if (o.g.miss) w.push([`В шрифте ${fontName(S.it[o.i].font)} нет знаков «${esc(o.g.miss)}».`, 'text', 'Другой шрифт']);
-    if (S.light !== 'none' && o.g.H < 12) w.push([`Буквы ${n1(o.g.H)} см малы для диодов внутри. Нужно от 12 см.`, 'scheme', 'Размер']);
+    if (o.g.miss) w.push([T`В шрифте ${fontName(S.it[o.i].font)} нет знаков «${esc(o.g.miss)}».`, 'text', T('Другой шрифт')]);
+    if (S.light !== 'none' && o.g.H < 12) w.push([T`Буквы ${n1(o.g.H)} см малы для диодов внутри. Нужно от 12 см.`, 'scheme', T('Размер')]);
   }
-  if (/face|full/.test(S.light) && p.items.some(o => lum(o.face) < .15)) w.push(['Тёмное лицо почти не пропускает свет. Лучше контражур.', 'light', 'Свет']);
-  if (!S.stroke.on && p.items.some(o => { const a = rgb(o.face), b = rgb(bg); return Math.hypot(...a.map((v, i) => v - b[i])) < 60; })) w.push(['Буквы сливаются с фоном.', 'body', 'Сменить цвет']);
-  if (S.night && S.light === 'none') w.push(['Подсветка не выбрана, поэтому ночью буквы тёмные.', 'light', 'Выбрать свечение']);
+  if (/face|full/.test(S.light) && p.items.some(o => lum(o.face) < .15)) w.push([T('Тёмное лицо почти не пропускает свет. Лучше контражур.'), 'light', T('Свет')]);
+  if (!S.stroke.on && p.items.some(o => { const a = rgb(o.face), b = rgb(bg); return Math.hypot(...a.map((v, i) => v - b[i])) < 60; })) w.push([T('Буквы сливаются с фоном.'), 'body', T('Сменить цвет')]);
+  if (S.night && S.light === 'none') w.push([T('Подсветка не выбрана, поэтому ночью буквы тёмные.'), 'light', T('Выбрать свечение')]);
   return w.filter((x, i) => w.findIndex(y => y[0] === x[0]) === i);
 }
-const rowVal = v => v === null ? 'уточнит менеджер' : typeof v === 'string' ? v : money(v);
+const rowVal = v => v === null ? T('уточнит менеджер') : typeof v === 'string' ? v : money(v);
 function draw() {
   document.documentElement.classList.toggle('night', S.night);
   document.documentElement.style.setProperty('--sh', Math.round((innerWidth - 68) * S.wall.h / S.wall.w + 176) + 'px'); // на телефоне сцена не выше, чем нужно
@@ -459,18 +460,18 @@ function draw() {
   const p = price(S), m = p.each.find(e => e.i === S.sel) || p.each[0], o = m && p.items.find(x => x.i === m.i), ic = m && m.i === 2;
   if (app) {
     $('#warn').innerHTML = warnings(p).map(x => `<p>${x[0]}<button type="button" ${x[1] ? `data-tab="${x[1]}"` : 'data-fit'}>${x[2]}</button></p>`).join('');
-    $('#total').innerHTML = `<button type="button" class="sum" id="calc"><b>≈ ${money(p.total)}</b><span>${p.open ? 'без отправки, расчёт' : 'из чего цена'}</span></button>
-      <div class="kv">${m ? `<div><b>${n1(m.H)} см</b>высота ${ic ? 'значка' : 'буквы'}</div><div><b>${money(m.one)}</b>за ${ic ? 'значок' : 'одну букву'}</div><div><b>${n1(p.b.x2-p.b.x1)} × ${n1(p.b.y2-p.b.y1)} см</b>вся вывеска</div>` : ''}</div>
-      <button type="button" class="main" data-send ${p.items.length ? '' : 'disabled'}>Отправить</button>`;
+    $('#total').innerHTML = `<button type="button" class="sum" id="calc"><b>≈ ${money(p.total)}</b><span>${p.open ? T('без отправки, расчёт') : T('из чего цена')}</span></button>
+      <div class="kv">${m ? `<div><b>${T`${n1(m.H)} см`}</b>${ic ? T('высота значка') : T('высота буквы')}</div><div><b>${money(m.one)}</b>${ic ? T('за значок') : T('за одну букву')}</div><div><b>${T`${n1(p.b.x2-p.b.x1)} × ${n1(p.b.y2-p.b.y1)} см`}</b>${T('вся вывеска')}</div>` : ''}</div>
+      <button type="button" class="main" data-send ${p.items.length ? '' : 'disabled'}>${T('Отправить')}</button>`;
   }
   if ($('#pdlg').open) priceBody(p);
-  if ($('#facts')) { $('#facts').innerHTML = !m ? '' : [[`${n1(m.H)} см`, `высота ${ic ? 'значка' : 'буквы'}`], [`${n1(m.w)} см`, ic ? 'ширина значка' : 'ширина в среднем'], [money(m.one), ic ? 'за значок' : 'за одну букву'], [`${n1(p.b.x2-p.b.x1)} × ${n1(p.b.y2-p.b.y1)}`, 'вся вывеска, см']].map(x => `<div><b>${x[0]}</b>${x[1]}</div>`).join('');
-    $('#each').hidden = !m || ic; if (m && !ic) $('#each table').innerHTML = o.g.letters.map(l => `<tr><td>${esc(l.ch)}</td><td>${n1(l.w)} × ${n1(l.h)} см</td></tr>`).join(''); }
+  if ($('#facts')) { $('#facts').innerHTML = !m ? '' : [[T`${n1(m.H)} см`, ic ? T('высота значка') : T('высота буквы')], [T`${n1(m.w)} см`, ic ? T('ширина значка') : T('ширина в среднем')], [money(m.one), ic ? T('за значок') : T('за одну букву')], [`${n1(p.b.x2-p.b.x1)} × ${n1(p.b.y2-p.b.y1)}`, T('вся вывеска, см')]].map(x => `<div><b>${x[0]}</b>${x[1]}</div>`).join('');
+    $('#each').hidden = !m || ic; if (m && !ic) $('#each table').innerHTML = o.g.letters.map(l => `<tr><td>${esc(l.ch)}</td><td>${T`${n1(l.w)} × ${n1(l.h)} см`}</td></tr>`).join(''); }
   if (litKey !== lkey()) { clearTimeout(draw.l); draw.l = setTimeout(() => { lightPics(); sync(); }, 150); }
 }
 function priceBody(p) {
-  $('#pbody').innerHTML = `<table class="br">${p.rows.map(r => `<tr><td>${esc(r[0])}</td><td>${rowVal(r[1])}</td></tr>`).join('')}<tr><td>Итого примерно</td><td>${money(p.total)}</td></tr></table>
-    <p class="hint" style="margin:14px 0 0">${CFG.samplePrices ? 'Расценки пока примерные, не для договора. ' : 'Точную сумму назовёт менеджер после замера. '}${p.watt ? `Расход подсветки около ${p.watt} Вт.` : ''}</p>`;
+  $('#pbody').innerHTML = `<table class="br">${p.rows.map(r => `<tr><td>${esc(r[0])}</td><td>${rowVal(r[1])}</td></tr>`).join('')}<tr><td>${T('Итого примерно')}</td><td>${money(p.total)}</td></tr></table>
+    <p class="hint" style="margin:14px 0 0">${CFG.samplePrices ? T('Расценки пока примерные, не для договора. ') : T('Точную сумму назовёт менеджер после замера. ')}${p.watt ? T`Расход подсветки около ${p.watt} Вт.` : ''}</p>`;
 }
 let raf = 0;
 const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(draw); };
@@ -516,7 +517,7 @@ const TOUR = [['#rail', 'Идите по разделам по порядку. �
 let step = -1;
 function tour(n) {
   step = n; if (n >= TOUR.length || n < 0 || view !== 'app') { step = -1; seenTour = true; store('sign-tour', '1'); return hideTip(); }
-  showTip($(TOUR[n][0]), `${TOUR[n][1]}<div class="ta"><button type="button" data-tour="-1">Пропустить</button><button type="button" class="main" data-tour="${n + 1}">${n === TOUR.length - 1 ? 'Понятно' : 'Дальше'}</button></div>`);
+  showTip($(TOUR[n][0]), `${T(TOUR[n][1])}<div class="ta"><button type="button" data-tour="-1">${T('Пропустить')}</button><button type="button" class="main" data-tour="${n + 1}">${n === TOUR.length - 1 ? T('Понятно') : T('Дальше')}</button></div>`);
   tipEl?.classList.add('mark');
 }
 document.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse' || step >= 0) return; const t = e.target.closest('[data-tip]'); if (t === tipEl) return; clearTimeout(tipT); if (!t) { if (tipEl && !tipEl.dataset.pin) hideTip(); return; } tipT = setTimeout(() => showTip(t, esc(t.dataset.tip)), t.classList.contains('q') ? 80 : 450); });
@@ -556,13 +557,13 @@ document.addEventListener('click', e => {
   if (step < 0 && tipEl && b !== tipEl) hideTip();
   if (!b) return;
   if (b.dataset.tour) return tour(+b.dataset.tour);
-  if (step >= 0 && b.id !== 'tour') tour(-1);
+  if (step >= 0 && b.id !== 'tour' && b.dataset.tourstart === undefined) tour(-1);
   if (b.classList.contains('q')) return showTip(b, esc(b.dataset.tip));
   if (b.dataset.tab) { tab = b.dataset.tab; buildPanel(true); draw(); if (b.closest('.rail')) $(`#rail [data-tab="${tab}"]`).focus({ preventScroll: true }); return; }
   if (b.dataset.look) { look = b.dataset.look; return lightPics(); }
   if (b.id === 'lapply') { S.light = look; S.night = look !== 'none'; save(); return open('light'); }
   if (b.id === 'go' || b.id === 'go2') return go();
-  if (b.id === 'tour') return tour(0);
+  if (b.id === 'tour' || b.dataset.tourstart !== undefined) return tour(0);
   if (b.id === 'calc') { priceBody(price(S)); return $('#pdlg').showModal(); }
   if (b.dataset.set) { const p = b.dataset.set; assign(p, b.dataset.v);
     if (p === 'sel') buildPanel();
@@ -602,8 +603,8 @@ stage.addEventListener('pointermove', e => { if (!dr) return; if (!dr.moved && M
 for (const ev of ['pointerup', 'pointercancel']) stage.addEventListener(ev, () => { if (dr && !dr.moved && tab !== 'text' && tab !== 'body') { tab = 'text'; buildPanel(true); } dr = null; });
 
 function layoutPics(el) {
-  el.innerHTML = LAYOUTS.map(([id, t]) => { const s = clone(S); s.layout = id; s.light = 'none'; s.night = false; s.view = 0; s.depth = 2; s.back.type = 'none'; s.wall.tex = 'smooth'; if (!s.it[0].text.trim()) s.it[0].text = 'Вывеска'; if (!s.it[1].text.trim()) s.it[1].text = 'подпись'; s.auto = true; fit(s);
-    const { items } = place(s); return `<button type="button" data-layout="${id}" aria-pressed="${S.step > 1 && S.layout === id}"><svg viewBox="0 0 ${s.wall.w} ${s.wall.h}" aria-hidden="true"><rect width="100%" height="100%" fill="${s.wall.color}"/>${items.map(o => `<path transform="translate(${o.x} ${o.y})" d="${o.g.d}" fill="${o.face}"/>`).join('')}</svg><span>${t}<br><b>буква ${n1(s.it[0].size)} см</b></span></button>`; }).join('');
+  el.innerHTML = LAYOUTS.map(([id, t]) => { const s = clone(S); s.layout = id; s.light = 'none'; s.night = false; s.view = 0; s.depth = 2; s.back.type = 'none'; s.wall.tex = 'smooth'; if (!s.it[0].text.trim()) s.it[0].text = T('Вывеска'); if (!s.it[1].text.trim()) s.it[1].text = T('подпись'); s.auto = true; fit(s);
+    const { items } = place(s); return `<button type="button" data-layout="${id}" aria-pressed="${S.step > 1 && S.layout === id}"><svg viewBox="0 0 ${s.wall.w} ${s.wall.h}" aria-hidden="true"><rect width="100%" height="100%" fill="${s.wall.color}"/>${items.map(o => `<path transform="translate(${o.x} ${o.y})" d="${o.g.d}" fill="${o.face}"/>`).join('')}</svg><span>${T(t)}<br><b>${T`буква ${n1(s.it[0].size)} см`}</b></span></button>`; }).join('');
 }
 
 /* ---------- отправка ---------- */
@@ -619,11 +620,11 @@ const phoneOf = v => { const d = v.replace(/\D/g, ''), t = v.trim();
   return n.length >= 11 && n.length <= 15 ? '+' + n : ''; };
 const nice = p => p.replace(/^\+996(\d{3})(\d{3})(\d{3})$/, '+996 $1 $2 $3');
 const whoOk = () => who.name.trim().length > 1 && phoneOf(who.phone) ? { name: who.name.trim(), phone: phoneOf(who.phone) } : null;
-const whoFields = p => `<div class="two who"><div class="f"><div class="lab"><label for="${p}n">Ваше имя</label></div><input type="text" id="${p}n" data-w="name" maxlength="60" autocomplete="name" value="${esc(who.name)}" aria-describedby="${p}ne"><p class="err" id="${p}ne"></p></div>
-  <div class="f"><div class="lab"><label for="${p}p">Телефон</label></div><input type="tel" id="${p}p" data-w="phone" maxlength="24" autocomplete="tel" inputmode="tel" placeholder="0700 123 456" value="${esc(who.phone)}" aria-describedby="${p}pe"><p class="err" id="${p}pe"></p></div></div><input class="hp" id="${p}h" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">`;
-const consent = `<p class="hint">Отправляя заявку, вы разрешаете ${esc(CFG.company)} использовать имя и телефон, чтобы связаться с вами.</p>`;
+const whoFields = p => `<div class="two who"><div class="f"><div class="lab"><label for="${p}n">${T('Ваше имя')}</label></div><input type="text" id="${p}n" data-w="name" maxlength="60" autocomplete="name" value="${esc(who.name)}" aria-describedby="${p}ne"><p class="err" id="${p}ne"></p></div>
+  <div class="f"><div class="lab"><label for="${p}p">${T('Телефон')}</label></div><input type="tel" id="${p}p" data-w="phone" maxlength="24" autocomplete="tel" inputmode="tel" placeholder="0700 123 456" value="${esc(who.phone)}" aria-describedby="${p}pe"><p class="err" id="${p}pe"></p></div></div><input class="hp" id="${p}h" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">`;
+const consent = `<p class="hint">${T`Отправляя заявку, вы разрешаете ${esc(CFG.company)} использовать имя и телефон, чтобы связаться с вами.`}</p>`;
 function checkWho(p) { // показать, что не заполнено
-  const bad = [[p + 'n', who.name.trim().length > 1, 'Напишите имя'], [p + 'p', !!phoneOf(who.phone), who.phone.trim() ? 'Проверьте номер: например, 0700 123 456' : 'Напишите номер телефона']];
+  const bad = [[p + 'n', who.name.trim().length > 1, T('Напишите имя')], [p + 'p', !!phoneOf(who.phone), who.phone.trim() ? T('Проверьте номер: например, 0700 123 456') : T('Напишите номер телефона')]];
   bad.forEach(([id, ok, t]) => { $('#' + id).setAttribute('aria-invalid', !ok); $(`#${id}e`).textContent = ok ? '' : t; });
   const f = bad.find(x => !x[1]); if (f) $('#' + f[0]).focus(); return f ? null : whoOk();
 }
@@ -632,46 +633,47 @@ document.addEventListener('input', e => { const k = e.target.dataset.w; if (!k) 
 async function post(kind, w, hp) { // отправить заявку в скрипт
   const f = new FormData(), p = price(S), made = S.step > 1 && p.items.length;
   f.set('kind', kind); f.set('name', w.name); f.set('phone', w.phone); f.set('site', hp);
-  if (made) { f.set('price', specs().sum); f.set('link', link()); }
-  if (kind === 'order') { f.set('text', specs().L.filter(x => x[0] !== 'Клиент').map(x => x.join(': ')).join('\n')); try { f.set('photo', await sketch(), 'eskiz.png'); } catch (e) {} }
+  const langLine = 'Язык клиента: ' + { ky: 'кыргызский', ru: 'русский', en: 'английский' }[LANG()]; if (kind === 'call') f.set('text', langLine);
+  if (made) { f.set('price', T.in('ru', () => specs().sum)); f.set('link', link()); }
+  if (kind === 'order') { f.set('text', T.in('ru', () => specs().L.slice(1).map(x => x.join(': '))).concat(langLine).join('\n')); try { f.set('photo', await sketch(), 'eskiz.png'); } catch (e) {} }
   const r = await fetch(CFG.leadUrl, { method: 'POST', body: f, signal: AbortSignal.timeout(30000) }), j = await r.json();
-  if (!j.ok) throw new Error(j.error || 'Ошибка');
+  if (!j.ok) throw new Error(j.error || T('Ошибка'));
 }
 async function sendAuto(btn, kind, p, box, say) {
-  const w = checkWho(p); if (!w || btn.disabled) return; const t = btn.textContent; btn.disabled = true; btn.textContent = 'Отправляем…'; say('');
+  const w = checkWho(p); if (!w || btn.disabled) return; const t = btn.textContent; btn.disabled = true; btn.textContent = T('Отправляем…'); say('');
   try { await post(kind, w, $(`#${p}h`).value);
-    box.innerHTML = `<div class="done">${ico('check_circle')}<h3>${kind === 'call' ? 'Ждите звонка' : 'Заявка отправлена'}</h3><p>${esc(w.name)}, менеджер свяжется с вами по номеру ${esc(nice(w.phone))}.</p><div class="acts">${kind === 'order' ? '<button type="button" id="png2">Скачать эскиз</button>' : ''}<button type="button" class="main" data-close>Готово</button></div></div>`;
+    box.innerHTML = `<div class="done">${ico('check_circle')}<h3>${kind === 'call' ? T('Ждите звонка') : T('Заявка отправлена')}</h3><p>${T`${esc(w.name)}, менеджер свяжется с вами по номеру ${esc(nice(w.phone))}.`}</p><div class="acts">${kind === 'order' ? `<button type="button" id="png2">${T('Скачать эскиз')}</button>` : ''}<button type="button" class="main" data-close>${T('Готово')}</button></div></div>`;
     if ($('#png2')) $('#png2').onclick = async () => down(await sketch(), 'eskiz-vyveski.png'); box.querySelector('[data-close]').focus();
-  } catch (e) { btn.disabled = false; btn.textContent = t; say(/[а-я]/i.test(e.message) ? e.message + '.' : 'Не отправилось. Проверьте интернет и попробуйте ещё раз или напишите нам в мессенджер.'); }
+  } catch (e) { btn.disabled = false; btn.textContent = t; say(T.has(e.message) ? T(e.message) + '.' : T('Не отправилось. Проверьте интернет и попробуйте ещё раз или напишите нам в мессенджер.')); }
 }
-const callText = () => { const w = whoOk(); return ['Здравствуйте! Перезвоните мне, пожалуйста.', w && `Имя: ${w.name}`, w && `Телефон: ${w.phone}`].filter(Boolean).join('\n'); };
+const callText = () => { const w = whoOk(); return [T('Здравствуйте! Перезвоните мне, пожалуйста.'), w && T`Имя: ${w.name}`, w && T`Телефон: ${w.phone}`].filter(Boolean).join('\n'); };
 const waUrl = t => `https://wa.me/${CFG.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(t)}`, tgUrl = t => `https://t.me/${CFG.telegram}?text=${encodeURIComponent(t)}`;
 function callHref() { if ($('#cwa')) $('#cwa').href = waUrl(callText()); if ($('#ctg')) $('#ctg').href = tgUrl(callText()); }
 const gate = (id, p) => { if ($(id)) $(id).addEventListener('click', e => { if (!checkWho(p)) e.preventDefault(); }); };
 function openCall() {
   const made = S.step > 1 && price(S).items.length, auto = AUTO();
-  $('#cbody').innerHTML = `<p class="lead">Оставьте имя и номер. ${made && auto ? 'К заявке приложим ваш макет, чтобы не объяснять заново.' : 'Менеджер перезвонит и ответит на вопросы.'}</p>${whoFields('c')}
-    <div class="acts">${auto ? '<button type="button" class="main" id="cgo">Перезвоните мне</button>' : ''}<a class="${auto ? 'alt' : 'main'}" id="cwa" target="_blank" rel="noopener">${auto ? 'WhatsApp' : 'Отправить в WhatsApp'}</a>${CFG.telegram ? '<a class="alt" id="ctg" target="_blank" rel="noopener">Telegram</a>' : ''}</div><p id="cmsg" role="status"></p>${consent}`;
+  $('#cbody').innerHTML = `<p class="lead">${T('Оставьте имя и номер.')} ${made && auto ? T('К заявке приложим ваш макет, чтобы не объяснять заново.') : T('Менеджер перезвонит и ответит на вопросы.')}</p>${whoFields('c')}
+    <div class="acts">${auto ? `<button type="button" class="main" id="cgo">${T('Перезвоните мне')}</button>` : ''}<a class="${auto ? 'alt' : 'main'}" id="cwa" target="_blank" rel="noopener">${auto ? 'WhatsApp' : T('Отправить в WhatsApp')}</a>${CFG.telegram ? '<a class="alt" id="ctg" target="_blank" rel="noopener">Telegram</a>' : ''}</div><p id="cmsg" role="status"></p>${consent}`;
   gate('#cwa', 'c'); gate('#ctg', 'c'); if ($('#cgo')) $('#cgo').onclick = () => sendAuto($('#cgo'), 'call', 'c', $('#cbody'), t => { $('#cmsg').textContent = t; });
   callHref(); $('#cdlg').showModal(); if (!who.name) $('#cn').focus();
 }
 function specs() { // данные заявки: для сообщения и для эскиза
-  const p = price(S), W = S.wall, b = p.b, L = [['Место', `${W.kind === 'wall' ? 'стена' : 'парапет'} ${n1(W.w)} × ${n1(W.h)} см, цвет RGB ${rgb(W.color).join(', ')}`]];
-  const far = S.ship.to === 'region', w = whoOk(); if (w) L.unshift(['Клиент', `${w.name}, ${nice(w.phone)}`]);
-  L.push(['Где установить', [far ? REG(S.ship.region).name : S.ship.addr.trim() || S.mount.on ? CFG.city : 'самовывоз, ' + CFG.city, far && S.ship.town.trim(), S.ship.addr.trim()].filter(Boolean).join(', ')]);
-  if (p.items.length) L.push(['Положение на стене', `слева ${n1(b.x1)} см, справа ${n1(W.w - b.x2)} см, сверху ${n1(b.y1)} см, снизу ${n1(W.h - b.y2)} см`]);
-  for (const o of p.items) { const i = S.it[o.i]; L.push(i.icon ? ['Значок', `${SIGN_ICONS.find(x => x.id === i.icon).name}, ${n1(i.size)} см, цвет ${i.face}`] : ['Текст', `«${i.text.trim()}», шрифт ${fontName(i.font)}, буква ${n1(i.size)} см, цвет ${i.face}`]); }
-  L.push(['Размер вывески', `${n1(b.x2 - b.x1)} × ${n1(b.y2 - b.y1)} см, глубина ${n1(S.depth)} см, борт ${S.side}`]);
-  L.push(['Свечение', LNAME[S.light].toLowerCase() + (S.light === 'none' ? '' : `, свет ${S.led}`)]);
-  if (S.stroke.on) L.push(['Обводка', `${n1(S.stroke.w)} см, ${S.stroke.color}`]);
-  if (S.back.type !== 'none') L.push(['Подложка', `${{ rect: 'прямоугольник', pill: 'скруглённая', contour: 'по контуру букв' }[S.back.type]}, отступ ${n1(S.back.pad)} см, ${S.back.color}`]);
-  L.push(['Установка', S.mount.on ? `нужна, высота ${{ low: 'до 4 м', mid: '4–8 м', high: 'выше 8 м' }[S.mount.h]}` : far ? 'не нужна, только отправка' : 'не нужна']);
-  L.push(['Сервисная гарантия', S.service ? '1 год' : 'без гарантии']);
-  return { L, sum: money(p.total) + (p.open ? ' без стоимости отправки' : '') };
+  const p = price(S), W = S.wall, b = p.b, L = [[T('Место'), T`${W.kind === 'wall' ? T('стена') : T('парапет')} ${n1(W.w)} × ${n1(W.h)} см, цвет RGB ${rgb(W.color).join(', ')}`]];
+  const far = S.ship.to === 'region', w = whoOk(); if (w) L.unshift([T('Клиент'), `${w.name}, ${nice(w.phone)}`]);
+  L.push([T('Где установить'), [far ? T(REG(S.ship.region).name) : S.ship.addr.trim() || S.mount.on ? T(CFG.city) : T('самовывоз, ') + T(CFG.city), far && S.ship.town.trim(), S.ship.addr.trim()].filter(Boolean).join(', ')]);
+  if (p.items.length) L.push([T('Положение на стене'), T`слева ${n1(b.x1)} см, справа ${n1(W.w - b.x2)} см, сверху ${n1(b.y1)} см, снизу ${n1(W.h - b.y2)} см`]);
+  for (const o of p.items) { const i = S.it[o.i]; L.push(i.icon ? [T('Значок'), T`${T(SIGN_ICONS.find(x => x.id === i.icon).name)}, ${n1(i.size)} см, цвет ${i.face}`] : [T('Текст'), T`«${i.text.trim()}», шрифт ${fontName(i.font)}, буква ${n1(i.size)} см, цвет ${i.face}`]); }
+  L.push([T('Размер вывески'), T`${n1(b.x2 - b.x1)} × ${n1(b.y2 - b.y1)} см, глубина ${n1(S.depth)} см, борт ${S.side}`]);
+  L.push([T('Свечение'), LNAME(S.light).toLowerCase() + (S.light === 'none' ? '' : T`, свет ${S.led}`)]);
+  if (S.stroke.on) L.push([T('Обводка'), T`${n1(S.stroke.w)} см, ${S.stroke.color}`]);
+  if (S.back.type !== 'none') L.push([T('Подложка'), T`${{ rect: T('прямоугольник'), pill: T('скруглённая'), contour: T('по контуру букв') }[S.back.type]}, отступ ${n1(S.back.pad)} см, ${S.back.color}`]);
+  L.push([T('Установка'), S.mount.on ? T`нужна, высота ${{ low: T('до 4 м'), mid: T('4–8 м'), high: T('выше 8 м') }[S.mount.h]}` : far ? T('не нужна, только отправка') : T('не нужна')]);
+  L.push([T('Сервисная гарантия'), S.service ? T('1 год') : T('без гарантии')]);
+  return { L, sum: money(p.total) + (p.open ? T(' без стоимости отправки') : '') };
 }
 function brief(withLink) {
   const { L, sum } = specs();
-  return ['Здравствуйте! Хочу заказать вывеску.', ...L.map(x => x.join(': ')), 'Примерная цена: ' + sum, ...(withLink ? ['Макет: ' + link()] : [])].join('\n');
+  return [T('Здравствуйте! Хочу заказать вывеску.'), ...L.map(x => x.join(': ')), T('Примерная цена: ') + sum, ...(withLink ? [T('Макет: ') + link()] : [])].join('\n');
 }
 const svgImg = svg => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); });
 async function sketch() { // готовый эскиз: вид днём и ночью, размеры, данные заказа
@@ -689,16 +691,16 @@ async function sketch() { // готовый эскиз: вид днём и но�
   c.width = W; c.height = Math.ceil(vy + vt + 30 + sh + 190);
   x.fillStyle = '#fff'; x.fillRect(0, 0, W, c.height); x.textBaseline = 'alphabetic';
   x.fillStyle = '#0B0B0C'; x.fillRect(0, 0, W, 112); x.fillStyle = '#fff';
-  { const k = 54 / MK.h; x.save(); x.translate(M, 20); x.scale(k, k); x.translate(-MK.x, -MK.y); x.fill(new Path2D(MK.d), 'evenodd'); x.restore(); x.font = '500 17.5px Oswald, Arial'; x.fillText('Рекламная компания', M, 95); }
-  x.font = '700 46px Oswald, Arial'; x.fillText('Эскиз вывески', M + 230, 74);
-  x.font = F(400, 25); x.textAlign = 'right'; x.fillText([CFG.phone, CFG.city, new Date().toLocaleDateString('ru-RU')].filter(Boolean).join(', '), W - M, 70); x.textAlign = 'left';
+  { const k = 54 / MK.h; x.save(); x.translate(M, 20); x.scale(k, k); x.translate(-MK.x, -MK.y); x.fill(new Path2D(MK.d), 'evenodd'); x.restore(); x.font = '500 17.5px Oswald, Arial'; x.fillText(T('Рекламная компания'), M, 95); }
+  x.font = '700 46px Oswald, Arial'; x.fillText(T('Эскиз вывески'), M + 230, 74);
+  x.font = F(400, 25); x.textAlign = 'right'; x.fillText([CFG.phone, T(CFG.city), new Date().toLocaleDateString(LANG() === 'en' ? 'en-GB' : 'ru-RU')].filter(Boolean).join(', '), W - M, 70); x.textAlign = 'left';
   imgs.forEach((im, i) => { const px = side ? M + i * (vw + 32) : M, py = vy + (side ? 0 : i * (vh + 56));
-    x.fillStyle = '#0B0B0C'; x.font = F(600, 25); x.fillText(views[i] ? 'Ночью' : 'Днём', px, py + 14); x.drawImage(im, px, py + 30, vw, vh); URL.revokeObjectURL(im.src); });
+    x.fillStyle = '#0B0B0C'; x.font = F(600, 25); x.fillText(views[i] ? T('Ночью') : T('Днём'), px, py + 14); x.drawImage(im, px, py + 30, vw, vh); URL.revokeObjectURL(im.src); });
   const top = vy + vt + 34; cols.forEach((a, i) => { let y = top; const px = M + i * (cw + 48);
     a.forEach(q => { x.fillStyle = '#d5d8dd'; x.fillRect(px, y, cw, 1); x.fillStyle = '#6B7280'; x.font = F(400, 25); x.fillText(q.k, px, y + 34, kw - 12);
       x.fillStyle = '#0B0B0C'; q.t.forEach((t, n) => x.fillText(t, px + kw, y + 34 + n * 34));  y += hOf(q); }); });
   const by = c.height - 40; x.fillStyle = '#2457FF'; x.font = '700 54px Oswald, Arial'; x.fillText('≈ ' + sum, M, by);
-  x.fillStyle = '#6B7280'; x.font = F(400, 22); x.textAlign = 'right'; x.fillText(['Цена примерная. Размеры в сантиметрах.', CFG.phone].filter(Boolean).join(' '), W - M, by);
+  x.fillStyle = '#6B7280'; x.font = F(400, 22); x.textAlign = 'right'; x.fillText([T('Цена примерная. Размеры в сантиметрах.'), CFG.phone].filter(Boolean).join(' '), W - M, by);
   const lh = 104, lk = lh / SIGN_LOGO.h; x.save(); x.globalAlpha = .45; x.fillStyle = '#0B0B0C'; x.translate(W - M - SIGN_LOGO.w * lk, by - 36 - lh); x.scale(lk, lk); x.fill(new Path2D(SIGN_LOGO.d), 'evenodd'); x.restore(); // водяной знак
   return new Promise(ok => c.toBlob(ok, 'image/png'));
 }
@@ -710,7 +712,7 @@ function refreshSend() {
   clearTimeout(refreshSend.t); refreshSend.t = setTimeout(async () => {
     const n = ++picN; let b = null; try { b = await sketch(); } catch (e) {}
     if (n !== picN || !$('#eskiz')) return; pic = b;
-    if (!b) { $('#smsg').textContent = 'Эскиз не создался. Отправьте текст, макет откроется по ссылке.'; return; }
+    if (!b) { $('#smsg').textContent = T('Эскиз не создался. Отправьте текст, макет откроется по ссылке.'); return; }
     URL.revokeObjectURL(picUrl); picUrl = URL.createObjectURL(b); $('#eskiz').src = picUrl; $('#eskiz').hidden = false;
     document.querySelectorAll('[data-pic]').forEach(e => { e.disabled = false; });
   }, refreshSend.n ? 400 : 0); refreshSend.n = 1;
@@ -720,22 +722,22 @@ function openSend() {
   try { share = !PREVIEW && phone && navigator.canShare({ files: [new File(['1'], 'e.png', { type: 'image/png' })] }); } catch (e) {}
   const say = t => { $('#smsg').textContent = t; };
   refreshSend.n = 0; pic = null;
-  const auto = AUTO(), msg = share || auto ? '' : 'Скопируйте эскиз, откройте мессенджер и вставьте картинку в чат.' + (phone ? '' : ' Клавиши: Ctrl+V.');
-  $('#send').innerHTML = `${whoFields('s')}<div class="f">${lab('Адрес установки или ссылка на карту', 'Подойдёт ссылка из 2ГИС или Google Карт.', 'addr2')}<input type="text" id="addr2" data-b="ship.addr" maxlength="200" autocomplete="off"></div>
-    <img id="eskiz" alt="Эскиз вывески с размерами" hidden>
+  const auto = AUTO(), msg = share || auto ? '' : T('Скопируйте эскиз, откройте мессенджер и вставьте картинку в чат.') + (phone ? '' : T(' Клавиши: Ctrl+V.'));
+  $('#send').innerHTML = `${whoFields('s')}<div class="f">${lab(T('Адрес установки или ссылка на карту'), T('Подойдёт ссылка из 2ГИС или Google Карт.'), 'addr2')}<input type="text" id="addr2" data-b="ship.addr" maxlength="200" autocomplete="off"></div>
+    <img id="eskiz" alt="${T('Эскиз вывески с размерами')}" hidden>
     ${msg ? `<p>${msg}</p>` : ''}
-    <div class="acts">${auto ? '<button type="button" class="main" id="lgo">Отправить заявку</button>' : ''}${share ? `<button type="button" class="${auto ? '' : 'main'}" id="share" data-pic disabled>${auto ? 'Отправить самому' : 'Отправить с эскизом'}</button>` : `<button type="button" class="${auto ? '' : 'main'}" id="cpic" data-pic disabled>Скопировать эскиз</button>`}
+    <div class="acts">${auto ? `<button type="button" class="main" id="lgo">${T('Отправить заявку')}</button>` : ''}${share ? `<button type="button" class="${auto ? '' : 'main'}" id="share" data-pic disabled>${auto ? T('Отправить самому') : T('Отправить с эскизом')}</button>` : `<button type="button" class="${auto ? '' : 'main'}" id="cpic" data-pic disabled>${T('Скопировать эскиз')}</button>`}
     <a class="${share || auto ? 'alt' : 'main'}" id="wa" target="_blank" rel="noopener">WhatsApp</a>${CFG.telegram ? '<a class="alt" id="tg" target="_blank" rel="noopener">Telegram</a>' : ''}
-    ${PREVIEW ? '' : `<button type="button" id="png" data-pic disabled>Скачать эскиз</button>${MASTER ? '<button type="button" id="cut">Файл для резки, SVG</button>' : ''}`}</div><p id="smsg" role="status"></p>${consent}
-    <details><summary>Текст сообщения</summary><textarea readonly aria-label="Текст заявки"></textarea><button type="button" id="cp">Скопировать текст</button></details>`;
+    ${PREVIEW ? '' : `<button type="button" id="png" data-pic disabled>${T('Скачать эскиз')}</button>${MASTER ? `<button type="button" id="cut">${T('Файл для резки, SVG')}</button>` : ''}`}</div><p id="smsg" role="status"></p>${consent}
+    <details><summary>${T('Текст сообщения')}</summary><textarea readonly aria-label="${T('Текст заявки')}"></textarea><button type="button" id="cp">${T('Скопировать текст')}</button></details>`;
   const on = (id, f) => { if ($(id)) $(id).onclick = f; };
   gate('#wa', 's'); gate('#tg', 's');
   on('#lgo', () => sendAuto($('#lgo'), 'order', 's', $('#send'), say));
-  on('#share', () => checkWho('s') && navigator.share({ files: [new File([pic], 'eskiz-vyveski.png', { type: 'image/png' })], text: brief(true) }).then(() => say('Готово.'), e => { if (e.name !== 'AbortError') say('Не получилось передать картинку. Скачайте эскиз и прикрепите его в WhatsApp.'); }));
-  on('#cpic', () => { if (checkWho('s')) try { navigator.clipboard.write([new ClipboardItem({ 'image/png': pic })]).then(() => say('Эскиз скопирован. Вставьте его в чат WhatsApp.'), () => say('Браузер не дал скопировать. Нажмите на эскиз правой кнопкой и выберите «Копировать изображение».')); } catch (e) { say('Этот браузер не копирует картинки. Сохраните эскиз и прикрепите его в WhatsApp.'); } });
-  on('#png', () => { down(pic, 'eskiz-vyveski.png'); say('Эскиз скачан. Прикрепите его в WhatsApp.'); });
+  on('#share', () => checkWho('s') && navigator.share({ files: [new File([pic], 'eskiz-vyveski.png', { type: 'image/png' })], text: brief(true) }).then(() => say(T('Готово.')), e => { if (e.name !== 'AbortError') say(T('Не получилось передать картинку. Скачайте эскиз и прикрепите его в WhatsApp.')); }));
+  on('#cpic', () => { if (checkWho('s')) try { navigator.clipboard.write([new ClipboardItem({ 'image/png': pic })]).then(() => say(T('Эскиз скопирован. Вставьте его в чат WhatsApp.')), () => say(T('Браузер не дал скопировать. Нажмите на эскиз правой кнопкой и выберите «Копировать изображение».'))); } catch (e) { say(T('Этот браузер не копирует картинки. Сохраните эскиз и прикрепите его в WhatsApp.')); } });
+  on('#png', () => { down(pic, 'eskiz-vyveski.png'); say(T('Эскиз скачан. Прикрепите его в WhatsApp.')); });
   on('#cut', cut);
-  on('#cp', () => navigator.clipboard.writeText(brief(!PREVIEW)).then(() => say('Текст скопирован.'), () => { $('#send textarea').select(); say('Выделили текст. Скопируйте его вручную.'); }));
+  on('#cp', () => navigator.clipboard.writeText(brief(!PREVIEW)).then(() => say(T('Текст скопирован.')), () => { $('#send textarea').select(); say(T('Выделили текст. Скопируйте его вручную.')); }));
   sync(); refreshSend(); $('#sdlg').showModal(); if (!who.name) $('#sn').focus();
 }
 function down(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
@@ -745,26 +747,31 @@ function cut() { // контуры в масштабе 1:1, миллиметры
 }
 
 /* ---------- запуск ---------- */
-document.title = CFG.company + ': конструктор объёмных букв';
-$('#brand').innerHTML = `<svg viewBox="${MK.x} ${MK.y} ${MK.w} ${MK.h}" role="img" aria-label="WeSoft"><path fill-rule="evenodd" d="${MK.d}"/></svg><span>Рекламная компания</span>`;
+document.title = T`${CFG.company}: конструктор объёмных букв`;
+$('#brand').innerHTML = `<svg viewBox="${MK.x} ${MK.y} ${MK.w} ${MK.h}" role="img" aria-label="WeSoft"><path fill-rule="evenodd" d="${MK.d}"/></svg><span>${T('Рекламная компания')}</span>`;
 $('#wm').innerHTML = LOGO;
 { // объёмное название внизу страницы
   const n = 46, dx = 58, dy = 70, c = t => mix('#081a5c', '#1a43cc', t);
   $('#giant').innerHTML = `<svg viewBox="${MK.x - 6} ${MK.y - 6} ${MK.w + dx + 12} ${MK.h * .86 + 6}" aria-hidden="true"><defs><path id="wsf" fill-rule="evenodd" d="${MK.d}"/></defs>${Array.from({ length: n }, (_, i) => `<use href="#wsf" fill="${c(i / n)}" transform="translate(${r3(dx * (1 - i / n))} ${r3(dy * (1 - i / n))})"/>`).join('')}<use href="#wsf" fill="#2457FF"/></svg>`;
 }
 if (CFG.phone) { const t = $('#tel'); t.hidden = false; t.textContent = CFG.phone; t.href = 'tel:' + CFG.phone.replace(/[^\d+]/g, ''); }
-$('#fcontacts').textContent = [CFG.company, CFG.address || CFG.city, CFG.phone].filter(Boolean).join(', ');
-$('#lrows').innerHTML = LIGHTS.map(l => `<button type="button" data-look="${l[0]}"><b>${l[1]}</b><span>${l[2]}</span></button>`).join('');
-const mx = Math.max(...Object.values(P.perCm)), unit = t => `<strong>${t}<small>${CFG.currency}</small></strong>`;
-$('#bento').innerHTML = `<div class="blue">${unit(P.perCm.face)}<div><p>за 1 см высоты буквы с лицевым свечением</p><ul>${[15, 18, 30].map(h => `<li><b>${money(h * P.perCm.face)}</b>буква ${h} см</li>`).join('')}</ul></div></div>
-  <div><strong>1 год</strong><p>Сервисная гарантия уже входит в цену. Без неё изготовление дешевле на ${n1(P.noWarranty * 100)} %.</p></div>
-  <div>${unit('от ' + Math.min(...CFG.regions.map(r => r.mount)).toLocaleString('ru-RU'))}<p>Установка в регионах начинается от этой суммы. ${CFG.city} — от ${money(P.mountBase)}.</p></div>
-  <div class="bars">${LIGHTS.map(l => `<div class="${l[0] === 'face' ? 'on' : ''}"><span>${l[1]}</span><i style="width:${P.perCm[l[0]] / mx * 100}%"></i><b>${money(P.perCm[l[0]])}</b></div>`).join('')}<p>Цена за 1 см высоты одной буквы. Подложка ${money(P.backingPerM2)} за 1 м². ${CFG.samplePrices ? 'Расценки пока примерные.' : 'Точную сумму назовёт менеджер после замера.'}</p></div>`;
+$('#fcontacts').textContent = [CFG.company, CFG.address || T(CFG.city), CFG.phone].filter(Boolean).join(', ');
+$('#lrows').innerHTML = LIGHTS.map(l => `<button type="button" data-look="${l[0]}"><b>${T(l[1])}</b><span>${T(l[2])}</span></button>`).join('');
+const mx = Math.max(...Object.values(P.perCm)), unit = t => `<strong>${t}<small>${T(CFG.currency)}</small></strong>`;
+$('#bento').innerHTML = `<div class="blue">${unit(P.perCm.face)}<div><p>${T('за 1 см высоты буквы с лицевым свечением')}</p><ul>${[15, 18, 30].map(h => `<li><b>${money(h * P.perCm.face)}</b>${T`буква ${h} см`}</li>`).join('')}</ul></div></div>
+  <div><strong>${T('1 год')}</strong><p>${T`Сервисная гарантия уже входит в цену. Без неё изготовление дешевле на ${n1(P.noWarranty * 100)} %.`}</p></div>
+  <div>${unit(T`от ${thou(Math.min(...CFG.regions.map(r => r.mount)))}`)}<p>${T`Установка в регионах начинается от этой суммы. ${T(CFG.city)}: от ${money(P.mountBase)}.`}</p></div>
+  <div class="bars">${LIGHTS.map(l => `<div class="${l[0] === 'face' ? 'on' : ''}"><span>${T(l[1])}</span><i style="width:${P.perCm[l[0]] / mx * 100}%"></i><b>${money(P.perCm[l[0]])}</b></div>`).join('')}<p>${T`Цена за 1 см высоты одной буквы. Подложка ${money(P.backingPerM2)} за 1 м².`} ${CFG.samplePrices ? T('Расценки пока примерные.') : T('Точную сумму назовёт менеджер после замера.')}</p></div>`;
+document.querySelectorAll('[data-lang]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.lang === LANG()); b.onclick = () => { if (b.dataset.lang === LANG()) return; save(); store('sign-tab', tab); if (view === 'app') location.hash = 'app'; T.set(b.dataset.lang); }; });
+document.querySelectorAll('.lang').forEach(d => { d.querySelector('summary').firstChild.textContent = { ky: 'КЫР', ru: 'РУС', en: 'ENG' }[LANG()]; });
+document.addEventListener('click', e => document.querySelectorAll('.lang[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+try { const t = localStorage.getItem('sign-tab'); localStorage.removeItem('sign-tab'); if (TABS.some(x => x[0] === t)) tab = t; } catch (e) {}
 let init = null;
 try { const m = location.hash.match(/^#m=([\w-]+)/); if (m) init = unpack(m[1]); } catch (e) {}
 const shared = !!init;
 if (!init) try { init = JSON.parse(localStorage.getItem('sign-v2')); } catch (e) {}
 S = init ? sane(init) : clone(DEF); if (shared) { S.step = 2; seenTour = true; }
+if (!shared && S.step === 1) ['Кофейня', 'выпечка и завтраки'].forEach((k, i) => { if (T.all(k).includes(S.it[i].text)) S.it[i].text = T(k); }); // пример текста на выбранном языке
 Promise.all([loadFont('montserrat'), loadFont('rubik'), loadUsed(S)]).then(() => {
   if (!init || S.auto) fit(S, !!init);
   route(true); save(); addEventListener('hashchange', () => route());
