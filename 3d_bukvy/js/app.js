@@ -30,8 +30,15 @@ const LAYOUTS = [
   ['desc', 'Название и подпись снизу', { rows: [0, 1], al: 0, k: .38 }],
   ['top', 'Подпись сверху и название', { rows: [1, 0], al: 0, k: .38 }],
   ['icon', 'Значок и название', { rows: [0], al: 0, icon: 1 }],
-  ['iconDesc', 'Значок, название, подпись', { rows: [0, 1], al: 0, k: .38, icon: 1 }]
+  ['iconDesc', 'Значок, название, подпись', { rows: [0, 1], al: 0, k: .38, icon: 1 }],
+  // вертикальные: v — столбик, turn — поворот букв названия и подписи, up — читается снизу вверх
+  ['vert', 'Столбиком, буквы прямо', { rows: [0], v: 1, turn: [0, 0] }],
+  ['vertDown', 'Читается сверху вниз', { rows: [0], v: 1, turn: [90, 90] }],
+  ['vertUp', 'Читается снизу вверх', { rows: [0], v: 1, turn: [-90, -90], up: 1 }],
+  ['vertDesc', 'Столбик и подпись сбоку', { rows: [0, 1], v: 1, k: .38, turn: [0, 90] }],
+  ['vertIcon', 'Значок сверху и столбик', { rows: [0], v: 1, icon: 1, turn: [0, 0] }]
 ];
+const BACKS = [['none', 'Без подложки'], ['rect', 'Прямоугольник'], ['frame', 'На железном каркасе'], ['contour', 'По контуру букв']];
 const FACE = ['#ffffff','#f5f0dc','#ffd400','#ff8a00','#e3141c','#e6007e','#7a2a90','#1557c0','#00a3e0','#00964b','#8bc53f','#6b4423','#c9a24b','#b9bec4','#2b2f33','#0c0d0f'];
 const LEDS = [['#ffffff','Белый'],['#ffe9c4','Дневной тёплый'],['#ffc56e','Тёплый'],['#ff2a2a','Красный'],['#ff9d00','Янтарный'],['#22e05a','Зелёный'],['#2b7bff','Синий'],['#ff3fae','Розовый']];
 const WALLS = [['#f2f1ec','Белая'],['#d8c7a5','Бежевая'],['#a7aaab','Серая'],['#4a4e52','Графит'],['#9b4a36','Кирпичная'],['#6b4a34','Коричневая'],['#23405f','Синяя'],['#24453a','Тёмно-зелёная']];
@@ -40,11 +47,11 @@ const DEF = {
   step: 1, auto: true, fill: 86, night: false, view: 14, zoom: false, sel: 0, layout: 'center',
   wall: { kind: 'parapet', w: 600, h: 120, color: '#4a4e52', tex: 'smooth' },
   it: [
-    { text: T('Кофейня'), font: 'montserrat', size: 50, gap: 0, face: '#ffffff', dx: 0, dy: 0 },
-    { text: T('выпечка и завтраки'), font: 'rubik', size: 18, gap: 0, face: '#ffffff', dx: 0, dy: 0 },
-    { icon: 'coffee', size: 60, face: '#ffffff', dx: 0, dy: 0 }
+    { text: T('Кофейня'), font: 'montserrat', size: 50, gap: 0, face: '#ffffff', side: '#2b2f33', light: 'none', led: '#ffffff', turn: 0, rot: '', dx: 0, dy: 0 },
+    { text: T('выпечка и завтраки'), font: 'rubik', size: 18, gap: 0, face: '#ffffff', side: '#2b2f33', light: 'none', led: '#ffffff', turn: 0, rot: '', dx: 0, dy: 0 },
+    { icon: 'coffee', size: 60, face: '#ffffff', side: '#2b2f33', light: 'none', led: '#ffffff', dx: 0, dy: 0 }
   ],
-  side: '#2b2f33', depth: 8, light: 'none', led: '#ffffff',
+  depth: 8,
   stroke: { on: false, w: 2, color: '#e3141c' },
   back: { type: 'none', pad: 12, color: '#0c0d0f' },
   mount: { on: true, h: 'low' },
@@ -62,13 +69,15 @@ function merge(def, v) {
   return v;
 }
 const LIM = { 'wall.w': [50, 5000], 'wall.h': [20, 2000], depth: [2, 25], 'stroke.w': [0.5, 10], 'back.pad': [2, 80], fill: [30, 98], view: [-45, 45] };
-const limOf = p => LIM[p] || (/size$/.test(p) ? [5, 300] : /gap$/.test(p) ? [-5, 60] : /d[xy]$/.test(p) ? [-3000, 3000] : [0, 255]);
+const limOf = p => LIM[p] || (/size$/.test(p) ? [5, 300] : /gap$/.test(p) ? [-5, 60] : /d[xy]$/.test(p) ? [-3000, 3000] : /turn$/.test(p) ? [-180, 180] : [0, 255]);
+const COMMON = ['side', 'light', 'led']; // раньше борт и свет были общими: старые макеты и ссылки переносим на каждый элемент
+const upgrade = s => isObj(s) && COMMON.some(k => typeof s[k] === 'string') ? { ...s, it: [0, 1, 2].map(n => ({ ...Object.fromEntries(COMMON.filter(k => typeof s[k] === 'string').map(k => [k, s[k]])), ...(isObj(s.it?.[n]) ? s.it[n] : {}) })) } : s;
 function sane(s) {
-  const o = merge(DEF, s), has = (a, k, d) => a.some(x => (x.id || x[0]) === k) ? k : d;
+  const o = merge(DEF, upgrade(s)), has = (a, k, d) => a.some(x => (x.id || x[0]) === k) ? k : d;
   for (const p in LIM) set(o, p, clamp(get(o, p), ...LIM[p]));
   o.it.forEach(i => { i.size = clamp(i.size, 5, 300); if ('gap' in i) i.gap = clamp(i.gap, -5, 60);
-    if ('text' in i) { i.text = i.text.slice(0, 40); i.font = has(SIGN_FONTS, i.font, 'montserrat'); } else i.icon = has(SIGN_ICONS, i.icon, 'coffee'); });
-  o.layout = has(LAYOUTS, o.layout, 'center'); o.light = has(LIGHTS, o.light, 'none');
+    if ('text' in i) { i.text = i.text.slice(0, 40); i.font = has(SIGN_FONTS, i.font, 'montserrat'); i.turn = clamp(Math.round(i.turn), -180, 180); if (!/^[-\d,]*$/.test(i.rot) || i.rot.length > 200) i.rot = ''; } else i.icon = has(SIGN_ICONS, i.icon, 'coffee'); });
+  o.layout = has(LAYOUTS, o.layout, 'center'); o.it.forEach(i => { i.light = has(LIGHTS, i.light, 'none'); }); o.back.type = o.back.type === 'pill' ? 'rect' : has(BACKS, o.back.type, 'none');
   o.ship.region = has(CFG.regions, o.ship.region, CFG.regions[0].id); o.ship.town = o.ship.town.slice(0, 60); o.ship.addr = o.ship.addr.slice(0, 200); if (o.ship.to !== 'region') o.ship.to = 'city';
   if (!P.mountHeight[o.mount.h]) o.mount.h = 'low';
   if (!active(o).includes(o.sel)) o.sel = 0;
@@ -113,11 +122,33 @@ function measure(cmds) { // площадь, периметр и габариты
 const dOf = (cmds, ox, oy) => cmds.map(c => c.type === 'Z' ? 'Z' : c.type
   + (c.type === 'C' ? `${r3(c.x1+ox)} ${r3(c.y1+oy)} ${r3(c.x2+ox)} ${r3(c.y2+oy)} ` : c.type === 'Q' ? `${r3(c.x1+ox)} ${r3(c.y1+oy)} ` : '')
   + `${r3(c.x+ox)} ${r3(c.y+oy)}`).join('');
+const angle = (i, n) => { const v = parseInt(i.rot.split(',')[n]); return isFinite(v) ? clamp(v, -180, 180) : i.turn; }; // поворот буквы номер n, по часовой стрелке
+const spin = (cm, a, cx, cy) => { const c = Math.cos(a), n = Math.sin(a), f = (x, y) => [cx + (x - cx) * c - (y - cy) * n, cy + (x - cx) * n + (y - cy) * c];
+  return cm.map(q => { const o = { type: q.type }; for (const k of ['', '1', '2']) if ('x' + k in q) [o['x' + k], o['y' + k]] = f(q['x' + k], q['y' + k]); return o; }); };
+function column(i, up) { // буквы столбиком: каждая со своим поворотом, просвет по её краям
+  const F = FONTS[i.font] || FONTS.montserrat, H = i.size, fs = H / F.cap, upm = F.font.unitsPerEm, parts = []; let miss = '', y = 0;
+  const list = [...i.text].map((ch, n) => ({ ch, n })); if (up) list.reverse();
+  for (const { ch, n } of list) {
+    const g = F.font.charToGlyph(ch); if (g.index === 0) { miss += ch; continue; }
+    const a = angle(i, n) * Math.PI / 180, sn = Math.sin(a), side = Math.abs(sn), str = Math.abs(Math.cos(a)), adv = g.advanceWidth * fs / upm, cm = g.getPath(0, 0, fs).commands;
+    for (let q = cm.length; q > 0; q--) if ((q === cm.length || cm[q].type === 'M') && cm[q - 1].type !== 'Z') cm.splice(q, 0, { type: 'Z' });
+    if (!cm.length) { y += side * adv + str * H * .45; continue; } // пробел
+    const m = measure(cm), cx = (m.x1 + m.x2) / 2, rc = spin(cm, a, cx, -H / 2), b = measure(rc), l = m.x1, e = adv - m.x2;
+    y += side * (sn > 0 ? l : e) + str * H * .1 + (parts.length ? i.gap : 0);
+    parts.push({ ch, n, m, b, cm: rc.map(q => { const o = { ...q }; for (const k of ['', '1', '2']) if ('x' + k in o) { o['x' + k] -= cx; o['y' + k] += y - b.y1; } return o; }), x1: b.x1 - cx, x2: b.x2 - cx, y1: y, y2: y + b.h, cy: y - b.y1 - H / 2, side: side > str });
+    y += b.h + side * (sn > 0 ? e : l) + str * H * .1;
+  }
+  if (!parts.length) return { d: '', w: 0, top: 0, bot: 0, H, letters: [], miss };
+  const mn = k => Math.min(...parts.map(p => p[k])), mxx = k => Math.max(...parts.map(p => p[k])), ox = -(mn('x1') + mxx('x2')) / 2, oy = -(mn('y1') + mxx('y2')) / 2, h = mxx('y2') - mn('y1');
+  parts.sort((a, b) => a.n - b.n);
+  return { d: parts.map(p => dOf(p.cm, ox, oy)).join(''), w: mxx('x2') - mn('x1'), top: -h / 2, bot: h / 2, H, miss, letters: parts.map(p => ({ ch: p.ch, ...p.m })), mark: { x: ox, y: parts[0].cy + oy, side: parts[0].side } };
+}
 const cache = new Map();
-function geom(i) { // контур одной строки или значка, центр в точке 0,0
-  const key = i.icon ? i.icon + i.size : [i.text, i.font, FONTS[i.font] ? 1 : 0, i.size, i.gap].join('|');
+function geom(i, L) { // контур одной строки, столбика или значка, центр в точке 0,0
+  const col = !i.icon && L?.v, key = i.icon ? i.icon + i.size : [i.text, i.font, FONTS[i.font] ? 1 : 0, i.size, i.gap, col ? ['v', L.up || 0, i.turn, i.rot].join(':') : ''].join('|');
   if (cache.has(key)) return cache.get(key);
   if (cache.size > 300) cache.clear();
+  if (col) { const g = column(i, L.up); cache.set(key, g); return g; }
   let parts = [], miss = '';
   if (i.icon) {
     const s = i.size / 24;
@@ -145,9 +176,18 @@ function geom(i) { // контур одной строки или значка, 
   cache.set(key, g); return g;
 }
 const layoutOf = s => LAYOUTS.find(l => l[0] === s.layout)[2];
+const isV = s => !!layoutOf(s).v, litAny = s => active(s).some(i => s.it[i].light !== 'none');
+function setLayout(s, id) { s.layout = id; const t = layoutOf(s).turn; if (t) t.forEach((a, n) => { s.it[n].turn = a; s.it[n].rot = ''; }); }
 const active = s => { const L = layoutOf(s); return L.icon ? [...L.rows, 2] : L.rows; };
 function place(s) { // координаты центров на стене
-  const L = layoutOf(s), W = s.wall.w, H = s.wall.h, G = L.rows.map(i => geom(s.it[i])), out = [];
+  const L = layoutOf(s), W = s.wall.w, H = s.wall.h, G = L.rows.map(i => geom(s.it[i], L)), out = [];
+  if (L.v) { // столбики рядом, значок над ними
+    const gx = G.length > 1 ? .45 * Math.min(G[0].H, G[1].H) + (s.stroke.on ? 2 * s.stroke.w : 0) : 0, tw = G.reduce((a, g) => a + g.w, 0) + gx * (G.length - 1), th = Math.max(...G.map(g => g.bot - g.top));
+    const ic = L.icon ? geom(s.it[2]) : null, ih = ic ? ic.bot - ic.top : 0, ig = ic ? .35 * G[0].H : 0, y = (H - th - ih - ig) / 2; let x = (W - tw) / 2;
+    L.rows.forEach((i, n) => { out.push({ i, g: G[n], x: x + G[n].w / 2, y: y + ih + ig + th / 2 }); x += G[n].w + gx; });
+    if (ic) out.push({ i: 2, g: ic, x: W / 2, y: y + ih / 2 });
+    return placed(s, out);
+  }
   // просвет между строками считается от настоящих краёв букв (хвосты «у», «ф»)
   const gapY = G.length > 1 ? Math.max(0, G[0].bot - G[0].H / 2) + Math.max(0, -G[1].top - G[1].H / 2) + .4 * Math.min(G[0].H, G[1].H) + (s.stroke.on ? 2 * s.stroke.w : 0) : 0;
   const tw = Math.max(...G.map(g => g.w)), th = G.reduce((a, g) => a + g.H, 0) + gapY * (G.length - 1);
@@ -156,17 +196,28 @@ function place(s) { // координаты центров на стене
   let y = (H - th) / 2;
   L.rows.forEach((i, n) => { const g = G[n]; out.push({ i, g, x: ic ? tx + g.w / 2 : tx + tw / 2, y: y + g.H / 2 }); y += g.H + gapY; });
   if (ic) out.push({ i: 2, g: ic, x: left + ic.w / 2, y: H / 2 });
+  return placed(s, out);
+}
+function placed(s, out) { // сдвиги клиента и общий габарит
+  const W = s.wall.w, H = s.wall.h;
   out.forEach(o => { o.x += s.it[o.i].dx; o.y += s.it[o.i].dy; o.face = s.it[o.i].face; });
   const v = out.filter(o => o.g.d), sw = s.stroke.on ? s.stroke.w : 0;
   const box = v.length ? { x1: Math.min(...v.map(o => o.x - o.g.w / 2)) - sw, x2: Math.max(...v.map(o => o.x + o.g.w / 2)) + sw, y1: Math.min(...v.map(o => o.y + o.g.top)) - sw, y2: Math.max(...v.map(o => o.y + o.g.bot)) + sw } : { x1: W/2, x2: W/2, y1: H/2, y2: H/2 };
   return { items: v, box };
 }
-const signBox = (s, b) => { const p = s.back.type === 'none' ? 0 : s.back.pad; return { x1: b.x1 - p, y1: b.y1 - p, x2: b.x2 + p, y2: b.y2 + p }; };
+const signBox = (s, b) => { const t = s.back.type, p = t === 'none' ? 0 : s.back.pad, px = t === 'frame' && isV(s) ? 0 : p, py = t === 'frame' && !isV(s) ? 0 : p; return { x1: b.x1 - px, y1: b.y1 - py, x2: b.x2 + px, y2: b.y2 + py }; };
+function frame(s, items, box) { // каркас: трубы вдоль букв и перемычки к стене
+  const v = isV(s), b = signBox(s, box), rows = items.filter(o => o.i < 2), base = rows.length ? rows : items, t = clamp(Math.max(...base.map(o => o.g.H)) * .09, 2, 5);
+  const [a1, a2] = v ? [b.y1, b.y2] : [b.x1, b.x2], at = base.flatMap(o => { const c = v ? o.x : o.y, h = o.g.H; return h < 22 ? [c] : [c - h * .22, c + h * .22]; }).sort((x, y) => x - y);
+  const n = Math.max(2, Math.ceil((a2 - a1) / 130) + 1), ins = Math.min(t * 2, (a2 - a1) / 4), ties = Array.from({ length: n }, (_, k) => a1 + ins + k * (a2 - a1 - 2 * ins) / (n - 1)), c1 = at[0] - t * 1.5, c2 = at[at.length - 1] + t * 1.5;
+  const R = (l1, l2, c, w) => v ? [c - w / 2, l1, w, l2 - l1] : [l1, c - w / 2, l2 - l1, w], Q = (c, l1, l2, w) => v ? [l1, c - w / 2, l2 - l1, w] : [c - w / 2, l1, w, l2 - l1];
+  return { t, v, ties: ties.map(x => Q(x, c1, c2, t * .8)), pads: ties.flatMap(x => [c1, c2].map(c => Q(x, c - t * .55, c + t * .55, t * 2))), rails: at.map(c => R(a1, a2, c, t)), m: (at.length * (a2 - a1) + n * (c2 - c1)) / 100 };
+}
 function fit(s, keep) { // высота букв от размера стены, расположения и длины текста
   const f = s.fill / 100, off = s.it.map(i => [i.dx, i.dy]);
-  const L = layoutOf(s); let H = s.wall.h * f * .6 / (L.rows.length > 1 ? 1.15 + L.k : 1);
-  if (s.back.type !== 'none') H = Math.min(H, (s.wall.h * .92 - 2 * s.back.pad) / (L.rows.length > 1 ? 1.4 + L.k : 1.2));
-  for (let n = 0; n < 5; n++) {
+  const L = layoutOf(s); let H = L.v ? Math.min(s.wall.w * f * .8, s.wall.h * f * .6) : s.wall.h * f * .6 / (L.rows.length > 1 ? 1.15 + L.k : 1);
+  if (!L.v && /rect|contour/.test(s.back.type)) H = Math.min(H, (s.wall.h * .92 - 2 * s.back.pad) / (L.rows.length > 1 ? 1.4 + L.k : 1.2));
+  for (let n = 0; n < (L.v ? 14 : 5); n++) {
     H = clamp(H, 5, 300); s.it[0].size = Math.floor(H); s.it[1].size = Math.max(5, Math.floor(H * (L.k || .38)));
     s.it[2].size = Math.min(300, Math.round(H * (L.rows.length > 1 ? 1.5 : 1.2)));
     s.it.forEach(i => { i.dx = i.dy = 0; });
@@ -188,31 +239,30 @@ function pixels(g) { // точки открытых диодов внутри к
   const res = { r: st * .24, pts: out }; pixCache.set(g.d, res); return res;
 }
 function letters(s, items, id, drag) {
-  const L = s.light, N = s.night, on = N && L !== 'none', sw = s.stroke.on ? s.stroke.w : 0;
-  const lf = /face|full/.test(L), lh = /halo/i.test(L), ls = /side|full/.test(L);
+  const N = s.night, sw = s.stroke.on ? s.stroke.w : 0;
   const a = s.view * Math.PI / 180, ex = -Math.sin(a) * s.depth, ey = -.3 * s.depth;
-  const so = lh ? 3 : 0; // отступ от стены при контражуре
   let defs = '', under = '', body = '';
   items.forEach((o, n) => {
+    const { light: L, led, side } = s.it[o.i], on = N && L !== 'none', lf = /face|full/.test(L), lh = /halo/i.test(L), ls = /side|full/.test(L), so = lh ? 3 : 0; // so — отступ от стены при контражуре
     const H = o.g.H, u = `${id}p${n}`, tr = `translate(${r3(o.x)} ${r3(o.y)})`;
-    const pad = H * 3, F = (nm, sd) => { defs += `<filter id="${u}${nm}" filterUnits="userSpaceOnUse" x="${r3(-o.g.w/2-pad)}" y="${r3(-pad)}" width="${r3(o.g.w+2*pad)}" height="${r3(2*pad)}" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${r3(sd)}"/></filter>`; return `filter="url(#${u}${nm})"`; };
+    const pad = H * 3, F = (nm, sd) => { defs += `<filter id="${u}${nm}" filterUnits="userSpaceOnUse" x="${r3(-o.g.w/2-pad)}" y="${r3(o.g.top-pad)}" width="${r3(o.g.w+2*pad)}" height="${r3(o.g.bot-o.g.top+2*pad)}" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${r3(sd)}"/></filter>`; return `filter="url(#${u}${nm})"`; };
     const use = (fill, extra = '', st = 0) => `<use href="#${u}" fill="${fill}"${st ? ` stroke="${fill}" stroke-width="${r3(st)}" stroke-linejoin="round"` : ''} ${extra}/>`;
     defs += `<path id="${u}" d="${o.g.d}"/>`;
-    const emit = mix(mul(o.face, s.led), '#ffffff', .06), amb = N ? .5 : 1;
+    const emit = mix(mul(o.face, led), '#ffffff', .06), amb = N ? .5 : 1;
     // стена под буквами
     let g = '';
     if (!N) g += use('#000', `opacity=".34" transform="translate(${r3(-ex*.7 + s.depth*.25)} ${r3(s.depth*.8+so)})" ${F('s', s.depth * .35 + .4)}`, 2 * sw);
     if (on) {
-      if (lh) g += use(s.led, `opacity=".55" ${F('h2', H * .26)}`, H * .12 + 2*sw) + use(s.led, `opacity=".95" ${F('h1', H * .07)}`, H * .13 + 2*sw);
+      if (lh) g += use(led, `opacity=".55" ${F('h2', H * .26)}`, H * .12 + 2*sw) + use(led, `opacity=".95" ${F('h1', H * .07)}`, H * .13 + 2*sw);
       if (lf) g += use(emit, `opacity=".42" ${F('f2', H * .3)}`, 2*sw) + use(emit, `opacity=".5" ${F('f1', H * .09)}`, 2*sw);
-      if (ls) g += use(s.led, `opacity=".6" ${F('b2', H * .16)}`, H * .06 + 2*sw);
-      if (L === 'pixels' || L === 'neon') g += use(s.led, `opacity=".34" ${F('p2', H * .2)}`, 2*sw);
+      if (ls) g += use(led, `opacity=".6" ${F('b2', H * .16)}`, H * .06 + 2*sw);
+      if (L === 'pixels' || L === 'neon') g += use(led, `opacity=".34" ${F('p2', H * .2)}`, 2*sw);
     }
     under += `<g transform="${tr}">${g}</g>`;
     // борт
     let b = ''; const st = clamp(Math.ceil(s.depth * 1.6), 6, 22);
     for (let i = 0; i < st; i++) { const t = i / st;
-      const c = on && ls ? mix(mix(s.led, '#ffffff', .15), '#000000', .22 * (1 - t)) : N ? mix(dusk(mix(s.side, '#000000', .45 * (1 - t))), on && lf ? emit : '#000000', on && lf ? .12 * t : 0) : mix(s.side, '#000000', .5 - .35 * t);
+      const c = on && ls ? mix(mix(led, '#ffffff', .15), '#000000', .22 * (1 - t)) : N ? mix(dusk(mix(side, '#000000', .45 * (1 - t))), on && lf ? emit : '#000000', on && lf ? .12 * t : 0) : mix(side, '#000000', .5 - .35 * t);
       b += use(c, `transform="translate(${r3(ex*t)} ${r3(ey*t)})"`, 2 * sw); }
     // лицо
     let f = '';
@@ -221,10 +271,10 @@ function letters(s, items, id, drag) {
     if (!N || !(on && lf)) f += `<use href="#${u}" fill="none" stroke="${mix(sw ? s.stroke.color : o.face, lum(o.face) > .5 ? '#000000' : '#ffffff', .22)}" stroke-width="${r3(H*.006)}" opacity="${N ? .5 : .8}"/>`;
     if (on && lf) f += `<use href="#${u}" fill="${mix(emit, '#ffffff', .35)}" opacity=".5" ${F('i', H * .035)}/>`;
     if (L === 'pixels') { const px = pixels(o.g), dots = (r) => px.pts.map(([x, y]) => `M${r3(x-r)} ${y}a${r3(r)} ${r3(r)} 0 1 0 ${r3(2*r)} 0a${r3(r)} ${r3(r)} 0 1 0 ${r3(-2*r)} 0`).join('');
-      if (on) f += `<path d="${dots(px.r*1.7)}" fill="${s.led}" opacity=".8" ${F('d', px.r * .9)}/>`;
-      f += `<path d="${dots(px.r)}" fill="${on ? mix(s.led, '#ffffff', .6) : mix(s.led, '#9aa0a6', .45)}"/>`; }
+      if (on) f += `<path d="${dots(px.r*1.7)}" fill="${led}" opacity=".8" ${F('d', px.r * .9)}/>`;
+      f += `<path d="${dots(px.r)}" fill="${on ? mix(led, '#ffffff', .6) : mix(led, '#9aa0a6', .45)}"/>`; }
     if (L === 'neon') { const w = clamp(H * .028, .6, 2.4), q = (c, k, e = '') => `<use href="#${u}" fill="none" stroke="${c}" stroke-width="${r3(w*k)}" stroke-linejoin="round" ${e}/>`;
-      f += on ? q(s.led, 2.6, `opacity=".9" ${F('n', w * 1.3)}`) + q(mix(s.led, '#ffffff', .25), 1.2) + q(mix(s.led, '#ffffff', .8), .45) : q(mix(s.led, '#d9dcdf', .3), 1); }
+      f += on ? q(led, 2.6, `opacity=".9" ${F('n', w * 1.3)}`) + q(mix(led, '#ffffff', .25), 1.2) + q(mix(led, '#ffffff', .8), .45) : q(mix(led, '#d9dcdf', .3), 1); }
     body += `<g transform="${tr}"${drag ? ` class="drag" data-i="${o.i}"` : ''}>${b}<g transform="translate(${r3(ex)} ${r3(ey)})">${f}</g></g>`;
   });
   return { defs, svg: under + body };
@@ -240,8 +290,11 @@ function wallSvg(s, id) {
 function backSvg(s, items, box) {
   const t = s.back.type; if (t === 'none' || !items.length) return '';
   const c = s.night ? dusk(s.back.color) : s.back.color, b = signBox(s, box), h = b.y2 - b.y1, sh = `<g opacity=".28" transform="translate(${s.depth*.15} ${s.depth*.3})">`;
+  if (t === 'frame') { const F = frame(s, items, box), rc = (q, f, d = 0) => `<rect x="${r3(q[0]+d)}" y="${r3(q[1]+d*2)}" width="${r3(q[2])}" height="${r3(q[3])}" fill="${f}"/>`, lt = mix(c, '#ffffff', s.night ? .1 : .26), dk = mix(c, '#000000', .35);
+    const tube = q => rc(q, c) + rc(q[2] > q[3] ? [q[0], q[1], q[2], q[3] * .3] : [q[0], q[1], q[2] * .3, q[3]], lt); // блик вдоль трубы
+    return (s.night ? '' : `<g opacity=".3">${[...F.ties, ...F.rails].map(q => rc(q, '#000', F.t * .5)).join('')}</g>`) + F.pads.map(q => rc(q, dk)).join('') + F.ties.map(tube).join('') + F.rails.map(tube).join(''); }
   const shape = f => t === 'contour' ? items.map(o => `<path transform="translate(${r3(o.x)} ${r3(o.y)})" d="${o.g.d}" fill="${f}" stroke="${f}" stroke-width="${r3(2*s.back.pad)}" stroke-linejoin="round"/>`).join('')
-    : `<rect x="${r3(b.x1)}" y="${r3(b.y1)}" width="${r3(b.x2-b.x1)}" height="${r3(h)}" rx="${t === 'pill' ? r3(h/2) : 0}" fill="${f}"/>`;
+    : `<rect x="${r3(b.x1)}" y="${r3(b.y1)}" width="${r3(b.x2-b.x1)}" height="${r3(h)}" fill="${f}"/>`;
   return (s.night ? '' : sh + shape('#000') + '</g>') + shape(c);
 }
 function scene(s, id, o = {}) {
@@ -273,8 +326,10 @@ function stageSvg(s, w, h, forExport) {
   if (sc.pl.items.length && s.step > 1) {
     const y = (zoom ? box[1] + box[3] : W.h) + 14*px, x = zoom ? box[0] - 8*px : null;
 d += dim(b.x1, y, b.x2, y, '', px, ink, 18) + badge((b.x1 + b.x2) / 2, y + (forExport ? 14 : 16)*px, T`вывеска ${n1(b.x2-b.x1)} × ${n1(b.y2-b.y1)} см`);
-    const m = sc.pl.items.find(o => o.i === S.sel) || sc.pl.items[0], hx = m.x + m.g.w / 2 + 12 * px, hy = m.y + m.g.H / 2; // высота одной буквы
-d += dim(hx, hy - m.g.H, hx, hy, '', px * 1.02, s.night ? '#0B0B0C' : '#ffffff', 0).replace(/stroke-width="[^"]+"/, `stroke-width="${4*px}"`) + dim(hx, hy - m.g.H, hx, hy, '', px, cut, 0) + badge(hx + 19*px, m.y, T`${n1(m.g.H)} см`, 1);
+    const m = sc.pl.items.find(o => o.i === S.sel) || sc.pl.items[0], mk = m.g.mark, hx = m.x + m.g.w / 2 + 12 * px, hy = m.y + (mk ? mk.y : 0) + m.g.H / 2; // высота одной буквы
+    if (mk?.side) { const x1 = m.x + mk.x - m.g.H / 2, x2 = x1 + m.g.H, yy = m.y + m.g.top - 12 * px; // буква лежит на боку: её высота идёт поперёк столбика
+      d += dim(x1, yy, x2, yy, '', px * 1.02, s.night ? '#0B0B0C' : '#ffffff', 0).replace(/stroke-width="[^"]+"/, `stroke-width="${4*px}"`) + dim(x1, yy, x2, yy, '', px, cut, 0) + badge((x1 + x2) / 2, yy - 17*px, T`${n1(m.g.H)} см`); } else
+d += dim(hx, hy - m.g.H, hx, hy, '', px * 1.02, s.night ? '#0B0B0C' : '#ffffff', 0).replace(/stroke-width="[^"]+"/, `stroke-width="${4*px}"`) + dim(hx, hy - m.g.H, hx, hy, '', px, cut, 0) + badge(hx + 19*px, hy - m.g.H / 2, T`${n1(m.g.H)} см`, 1);
     if (zoom) d += dim(x, b.y1, x, b.y2, T`${n1(b.y2-b.y1)} см`, px, ink, -8);
     else d += `<path d="M${b.x1} ${b.y2}V${y}M${b.x2} ${b.y2}V${y}" stroke="${cut}" stroke-width="${px}" stroke-dasharray="${4*px} ${4*px}" fill="none"/>`;
   }
@@ -289,20 +344,21 @@ d += dim(hx, hy - m.g.H, hx, hy, '', px * 1.02, s.night ? '#0B0B0C' : '#ffffff',
 /* ---------- цена ---------- */
 const isLetter = ch => /[\p{L}\p{N}&@#%+№$€₸₽]/u.test(ch);
 function price(s) {
-  const { items, box } = place(s), rate = P.perCm[s.light], rows = [], b = signBox(s, box), each = [];
+  const { items, box } = place(s), rows = [], b = signBox(s, box), each = [];
   const hk = h => (P.byHeight.find(x => h <= x.upTo) || { k: 1 }).k, dk = 1 + Math.max(0, s.depth - P.depthBase) * P.depthPerCm;
-  let area = 0, per = 0, cnt = 0;
+  let area = 0, per = 0, cnt = 0; // area — только светящиеся буквы, от них считается блок питания
   for (const o of items) {
-    const icon = o.i === 2, n = icon ? 1 : o.g.letters.filter(l => isLetter(l.ch)).length, marks = icon ? 0 : o.g.letters.length - n;
+    const L = s.it[o.i].light, rate = P.perCm[L], icon = o.i === 2, n = icon ? 1 : o.g.letters.filter(l => isLetter(l.ch)).length, marks = icon ? 0 : o.g.letters.length - n;
     const one = o.g.H * rate * hk(o.g.H) * dk * (icon ? P.iconK : 1);
-    for (const l of o.g.letters) { area += l.area; per += l.per; }
+    for (const l of o.g.letters) { if (L !== 'none') area += l.area; per += l.per; }
     cnt += o.g.letters.length; each.push({ i: o.i, n, one, H: o.g.H, w: o.g.letters.reduce((a, l) => a + l.w, 0) / o.g.letters.length });
-    rows.push([icon ? T`Значок ${n1(o.g.H)} см` : T`«${s.it[o.i].text.trim()}»: высота ${n1(o.g.H)} см, букв ${n} × ${money(one)}`, one * (n + marks * P.markK)]);
+    rows.push([(icon ? T`Значок ${n1(o.g.H)} см` : T`«${s.it[o.i].text.trim()}»: высота ${n1(o.g.H)} см, букв ${n} × ${money(one)}`) + ', ' + LNAME(L).toLowerCase(), one * (n + marks * P.markK)]);
   }
-  const m2 = (b.x2 - b.x1) * (b.y2 - b.y1) / 1e4, watt = s.light === 'none' ? 0 : Math.max(5, area / 1e4 * P.powerWPerM2), far = s.ship.to === 'region', reg = REG(s.ship.region);
+  const m2 = (b.x2 - b.x1) * (b.y2 - b.y1) / 1e4, watt = !litAny(s) || !area ? 0 : Math.max(5, area / 1e4 * P.powerWPerM2), far = s.ship.to === 'region', reg = REG(s.ship.region);
   if (cnt) {
     if (s.stroke.on) rows.push([T`Обводка ${n1(s.stroke.w)} см, ${n1(per / 100)} м`, per / 100 * P.strokePerM]);
-    if (s.back.type !== 'none') rows.push([T`Подложка, ${n1(m2)} м²`, m2 * P.backingPerM2 * (s.back.type === 'contour' ? P.backingContourK : 1)]);
+    if (s.back.type === 'frame') { const m = frame(s, items, box).m; rows.push([T`Железный каркас, ${n1(m)} м`, m * P.framePerM]); }
+    else if (s.back.type !== 'none') rows.push([T`Подложка, ${n1(m2)} м²`, m2 * P.backingPerM2 * (s.back.type === 'contour' ? P.backingContourK : 1)]);
     if (watt) { const u = Math.ceil(watt * 1.2 / P.powerUnitW); rows.push([T`Блок питания, ${u} шт.`, u * P.powerUnitPrice]); }
     if (!s.service) rows.push([T`Без сервисной гарантии, −${n1(P.noWarranty * 100)} %`, -P.noWarranty * rows.reduce((a, r) => a + r[1], 0)]);
     const made = rows.reduce((a, r) => a + r[1], 0);
@@ -320,14 +376,14 @@ const LOGO = `<svg class="wm" viewBox="0 0 ${SIGN_LOGO.w} ${SIGN_LOGO.h}" role="
 const MK = SIGN_LOGO.mark, ico = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const TABS = [
   ['place', 'Место', 'straighten', 'Размер и цвет места', 'Измерьте место, где будет висеть вывеска. Хватит точности до 5 см.'],
-  ['scheme', 'Схема', 'dashboard', 'Схема и размер букв', 'Выберите, как стоит текст. Высоту букв сайт подберёт сам.'],
-  ['text', 'Текст', 'text_fields', 'Текст и шрифт', 'Напишите название и выберите шрифт.'],
+  ['scheme', 'Схема', 'dashboard', 'Схема текста', 'Выберите, как стоит текст: строкой или столбиком. Высоту букв сайт подберёт сам.'],
+  ['text', 'Текст', 'text_fields', 'Текст, шрифт и размер', 'Напишите название, выберите шрифт и высоту букв.'],
   ['body', 'Буквы', 'view_in_ar', 'Цвет, борт и обводка', 'Из чего видна буква: лицо спереди, борт сбоку, обводка по краю.'],
-  ['light', 'Свет', 'lightbulb', 'Свечение', 'Выберите вид подсветки. Вывеска сразу покажется ночью.'],
-  ['back', 'Подложка', 'layers', 'Наложение на подложку', 'Панель за буквами. Можно оставить буквы прямо на стене.'],
+  ['light', 'Свет', 'lightbulb', 'Свечение', 'Выберите, что светится и как. Вывеска сразу покажется ночью.'],
+  ['back', 'Подложка', 'layers', 'Подложка или каркас', 'Панель или железный каркас за буквами. Можно оставить буквы прямо на стене.'],
   ['order', 'Заказ', 'local_shipping', 'Доставка и гарантия', 'Скажите, куда везти и нужна ли установка.']
 ];
-let S, hist = [], last = '', fopen = false, fq = '', fcat = 'Все', view = 'home', tab = 'place', look = 'halo';
+let S, hist = [], last = '', fopen = false, fq = '', fcat = 'Все', view = 'home', tab = 'place', look = 'halo', rl = -1, lone = false; // rl — какую букву поворачиваем (-1 все), lone — свет настраиваем по одному элементу
 const REG = id => CFG.regions.find(r => r.id === id);
 const q = t => t ? `<button type="button" class="q" data-tip="${esc(t)}" aria-label="${T('Подсказка')}">?</button>` : '';
 const lab = (label, tip, id) => `<div class="lab">${id ? `<label for="${id}">${label}</label>` : `<span>${label}</span>`}${q(tip)}</div>`;
@@ -345,27 +401,55 @@ const wallFields = () => `${seg('wall.kind', [['parapet', T('Парапет')], 
 const names = () => { const a = active(S); return { 0: a.length > 1 ? T('Название') : T('Текст'), 1: S.layout === 'two' ? T('Строка 2') : T('Подпись'), 2: T('Значок') }; };
 const selSeg = () => { const a = active(S); return a.length > 1 ? seg('sel', [...a].sort().map(x => [x, names()[x]]), a.length > 2 ? 'o3' : 'o2') : ''; };
 
+const sizeUI = () => `${lab(T('Высота букв'), T('Сайт смотрит на размер стены, схему и длину текста и берёт самую большую высоту, которая помещается.'))}${seg('auto', [[true, T('Подобрать по стене')], [false, T('Задать вручную')]], 'o2')}
+    <div id="autoF">${rng('fill', T('Сколько места занять, %'), T('Чем меньше число, тем больше пустого места вокруг букв.'), 30, 98)}</div>
+    <div id="manF">${rng(`it.${S.sel}.size`, S.sel === 2 ? T('Высота значка, см') : T('Высота заглавной буквы, см'), T('От неё считается цена: высота × цена за 1 см × количество букв.'), 5, Math.max(60, Math.min(300, Math.round(S.wall.h))))}</div>
+    <div class="facts" id="facts"></div><details id="each"><summary>${T('Размер каждой буквы')}</summary><table class="br"></table></details>`;
+/* ---------- поворот букв в столбике ---------- */
+const turnItem = () => layoutOf(S).rows.includes(S.sel) ? S.sel : 0;
+function turnUI() {
+  const i = turnItem(), rows = layoutOf(S).rows, chars = [...S.it[i].text]; if (rl >= chars.length || chars[rl] === ' ') rl = -1;
+  return `<div class="turn">${lab(T('Поворот букв'), T('Нажмите «Все» или одну букву, затем выберите поворот.'))}${rows.length > 1 ? seg('sel', rows.map(x => [x, names()[x]]), 'o2') : ''}
+    <div class="chips"><button type="button" data-rl="-1">${T('Все')}</button>${chars.map((c, n) => c === ' ' ? '' : `<button type="button" data-rl="${n}" aria-label="${T`Буква ${n + 1}: ${esc(c)}`}"><span>${esc(c)}</span></button>`).join('')}</div>
+    <div class="opts o4">${[[0, 'Прямо'], [90, '90° вправо'], [-90, '90° влево'], [180, '180°']].map(([v, t]) => `<button type="button" data-rot="${v}">${T(t)}</button>`).join('')}</div>
+    <div class="rng"><input type="range" id="rotR" min="-180" max="180" step="5" aria-label="${T('Поворот букв')}"><input type="number" id="rotN" min="-180" max="180" step="1" inputmode="numeric" aria-label="${T('Поворот в градусах')}"></div></div>`;
+}
+function setTurn(v) {
+  const it = S.it[turnItem()]; v = clamp(Math.round(v), -180, 180);
+  if (rl < 0) { it.turn = v; it.rot = ''; } else { const a = it.rot.split(','); while (a.length <= rl) a.push(''); a[rl] = String(v); it.rot = a.join(','); }
+  changed();
+}
+function syncTurn() {
+  if (!$('#rotR')) return; const it = S.it[turnItem()], v = rl < 0 ? it.turn : angle(it, rl), mixed = rl < 0 && /\d/.test(it.rot);
+  document.querySelectorAll('[data-rl]').forEach(e => { const n = +e.dataset.rl; e.setAttribute('aria-pressed', n === rl); if (n >= 0) e.firstChild.style.transform = `rotate(${angle(it, n)}deg)`; });
+  document.querySelectorAll('[data-rot]').forEach(e => e.setAttribute('aria-pressed', !mixed && +e.dataset.rot === v));
+  for (const id of ['#rotR', '#rotN']) if ($(id) !== document.activeElement || id === '#rotR') $(id).value = v;
+}
+/* ---------- свет: на всю вывеску или по одному элементу ---------- */
+const same = k => new Set(active(S).map(i => S.it[i][k])).size < 2;
+const lightOne = () => active(S).length > 1 && (lone || !same('light') || !same('led'));
+const lightAt = () => lightOne() ? S.sel : 0;
+const setEach = (k, v) => (lightOne() ? [S.sel] : [0, 1, 2]).forEach(i => { S.it[i][k] = v; });
+const lightSeg = () => { const a = [...active(S)].sort(); return a.length < 2 ? '' : `<div class="opts ${a.length > 2 ? 'o2' : 'o3'}"><button type="button" data-lit="all">${T('Вся вывеска')}</button>${a.map(i => `<button type="button" data-lit="${i}">${names()[i]}</button>`).join('')}</div>`; };
+
 const BODY = {
   place: () => `${wallFields()}${lab(T('Поверхность'), T('Для кирпича и сайдинга часто берут подложку: она скрывает неровности.'))}${seg('wall.tex', [['smooth', T('Гладкая')], ['brick', T('Кирпич')], ['panel', T('Композит')], ['siding', T('Сайдинг')]], 'o2')}`,
-  scheme: () => `<div class="layouts" id="lay2"></div><div class="facts" id="facts"></div>
-    ${lab(T('Высота букв'), T('Сайт смотрит на размер стены, схему и длину текста и берёт самую большую высоту, которая помещается.'))}${seg('auto', [[true, T('Подобрать по стене')], [false, T('Задать вручную')]], 'o2')}
-    <div id="autoF">${rng('fill', T('Сколько места занять, %'), T('Чем меньше число, тем больше пустого места вокруг букв.'), 30, 98)}</div>
-    <div id="manF">${selSeg()}${rng(`it.${S.sel}.size`, S.sel === 2 ? T('Высота значка, см') : T('Высота заглавной буквы, см'), T('От неё считается цена: высота × цена за 1 см × количество букв.'), 5, Math.max(60, Math.min(300, Math.round(S.wall.h))))}</div>
-    <details id="each"><summary>${T('Размер каждой буквы')}</summary><table class="br"></table></details>
-    <details><summary>${T('Точный сдвиг в сантиметрах')}</summary>${S.auto ? selSeg() : ''}<div class="two">${num(`it.${S.sel}.dx`, T('Вправо, см'), T('Минус сдвигает влево.'))}${num(`it.${S.sel}.dy`, T('Вниз, см'), T('Минус сдвигает вверх.'))}</div></details>`,
-  text: () => { const i = S.sel, it = S.it[i]; return selSeg() + (it.icon ? `${lab(T('Значок'))}<div class="icons">${SIGN_ICONS.map(c => `<button type="button" data-set="it.2.icon" data-v="${c.id}" data-tip="${T(c.name)}" aria-label="${T(c.name)}">${iconSvg(c.id)}</button>`).join('')}</div>`
+  scheme: () => `<div class="opts o2">${[[0, 'Строкой'], [1, 'Столбиком']].map(([v, t]) => `<button type="button" data-vert="${v}" aria-pressed="${isV(S) === !!v}">${T(t)}</button>`).join('')}</div><div class="layouts" id="lay2"></div>${isV(S) ? turnUI() : ''}
+    <details><summary>${T('Точный сдвиг в сантиметрах')}</summary>${selSeg()}<div class="two">${num(`it.${S.sel}.dx`, T('Вправо, см'), T('Минус сдвигает влево.'))}${num(`it.${S.sel}.dy`, T('Вниз, см'), T('Минус сдвигает вверх.'))}</div></details>`,
+  text: () => { const i = S.sel, it = S.it[i]; return selSeg() + (it.icon ? `${lab(T('Значок'))}<div class="icons">${SIGN_ICONS.map(c => `<button type="button" data-set="it.2.icon" data-v="${c.id}" data-tip="${T(c.name)}" aria-label="${T(c.name)}">${iconSvg(c.id)}</button>`).join('')}</div>${sizeUI()}`
     : `<div class="f">${lab(T('Что написать'), T('До 40 знаков. Пробелы, точки и запятые бесплатны.'), 'txt' + i)}<input type="text" id="txt${i}" data-b="it.${i}.text" maxlength="40" autocomplete="off"></div>
     ${lab(T('Шрифт'), T('Нажмите, чтобы открыть список. Если нужны ң, ө, ү, включите отбор «Есть ң ө ү».'))}<div class="fsel"><button type="button" id="fbtn" aria-expanded="false" aria-controls="fbox" aria-label="${T('Выбрать шрифт')}"></button>
       <div id="fbox" hidden><input type="text" id="fq" placeholder="${T('Найти шрифт')}" aria-label="${T('Найти шрифт')}" autocomplete="off"><div class="cats">${['Все', 'Прямые', 'С засечками', 'Рукописные', 'Декоративные', 'Есть ң ө ү'].map(c => `<button type="button" data-fcat="${c}">${T(c)}</button>`).join('')}</div><div id="flist"></div></div></div>
-    ${rng(`it.${i}.gap`, T('Расстояние между буквами, см'), T('Прибавьте, если издалека буквы сливаются.'), -3, 30, .5)}`); },
+    ${sizeUI()}${rng(`it.${i}.gap`, T('Расстояние между буквами, см'), T('Прибавьте, если издалека буквы сливаются.'), -3, 30, .5)}`); },
   body: () => `${selSeg()}${col(`it.${S.sel}.face`, T('Цвет лица'), T('Лицо — передняя часть буквы.'), FACE)}
-    ${col('side', T('Цвет борта'), T('Борт — боковая стенка. Поверните взгляд сбоку под вывеской, чтобы её увидеть.'), FACE)}
-    ${rng('depth', T('Глубина буквы, см'), T('Толщина буквы сбоку. Стандарт 8 см, глубже — дороже.'), 2, 25)}
+    ${col(`it.${S.sel}.side`, T('Цвет борта'), T('Борт — боковая стенка. Поверните взгляд сбоку под вывеской, чтобы её увидеть.'), FACE)}
+    ${active(S).length > 1 ? `<h3 class="sub">${T('Для всей вывески')}</h3>` : ''}${rng('depth', T('Глубина буквы, см'), T('Толщина буквы сбоку. Стандарт 8 см, глубже — дороже.'), 2, 25)}
     ${lab(T('Обводка'), T('Цветной край вокруг букв. Помогает, если их цвет похож на стену.'))}${seg('stroke.on', [[false, T('Нет')], [true, T('Есть')]], 'o2')}
     <div id="strokeF">${rng('stroke.w', T('Толщина обводки, см'), '', .5, 10, .5)}${col('stroke.color', T('Цвет обводки'), '', FACE)}</div>`,
-  light: () => `<div class="lt" id="lt"></div><div id="ledF">${col('led', T('Цвет света'), T('Цвет диодов. Белое лицо покажет его точно, цветное изменит оттенок.'), LEDS)}</div>`,
-  back: () => `${seg('back.type', [['none', T('Без подложки')], ['rect', T('Прямоугольник')], ['pill', T('Скруглённая')], ['contour', T('По контуру букв')]], 'o2')}
-    <div id="backF">${rng('back.pad', T('Отступ от букв, см'), T('Сколько панели видно вокруг букв.'), 2, 80)}${col('back.color', T('Цвет подложки'), '', FACE)}</div>`,
+  light: () => `${lightSeg()}<div class="lt" id="lt"></div><div id="ledF">${col(`it.${lightAt()}.led`, T('Цвет света'), T('Цвет диодов. Белое лицо покажет его точно, цветное изменит оттенок.'), LEDS)}</div><table class="br" id="lsum"></table>`,
+  back: () => `${seg('back.type', BACKS.map(([k, t]) => [k, T(t)]), 'o2')}
+    <div id="backF">${S.back.type === 'frame' ? `<p class="hint">${T('Буквы держатся на сваренных трубах, каркас крепится к стене.')}</p>${rng('back.pad', T('Выступ каркаса за буквы, см'), T('На сколько трубы длиннее вывески с каждой стороны.'), 2, 80)}${col('back.color', T('Цвет каркаса'), '', FACE)}`
+      : `${rng('back.pad', T('Отступ от букв, см'), T('Сколько панели видно вокруг букв.'), 2, 80)}${col('back.color', T('Цвет подложки'), '', FACE)}`}</div>`,
   order: () => `${lab(T('Куда'))}${seg('ship.to', [['city', T(CFG.city)], ['region', T('Регион')]], 'o2')}
     <div id="regF"><div class="f">${lab(T('Регион'), '', 'region')}<select id="region" data-b="ship.region">${CFG.regions.map(r => `<option value="${r.id}">${T(r.name)}</option>`).join('')}</select></div>
     <div class="f">${lab(T('Город или село'), '', 'town')}<input type="text" id="town" data-b="ship.town" maxlength="60" autocomplete="off"></div></div>
@@ -409,17 +493,17 @@ function fontPics() { // раскрывающийся список шрифто�
   fio = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; fio.unobserve(e.target); const f = SIGN_FONTS.find(x => x.id === e.target.dataset.v); loadFont(f.id).then(ok => { if (ok) e.target.innerHTML = fontRow(f, t); }); }), { root: box, rootMargin: '200px' });
   box.querySelectorAll('button').forEach(b => fio.observe(b));
 }
-const lit = (l, id, w, h) => { const s = clone(S); s.light = l; s.night = true; s.view = 24; s.stroke.on = false; s.depth = 6;
+const lit = (l, id, w, h) => { const s = clone(S), k0 = view === 'app' ? lightAt() : 0; Object.assign(s.it[0], { light: l, led: S.it[k0].led, face: S.it[k0].face, side: S.it[k0].side }); s.night = true; s.view = 24; s.stroke.on = false; s.depth = 6;
   if (lum(s.it[0].face) < .15) s.it[0].face = '#ffffff';
   const g = geom({ text: 'Б', font: 'rubik', size: 50, gap: 0 }), k = letters(s, [{ i: 0, g, x: w/2, y: h/2 + 2, face: s.it[0].face }], id);
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${k.defs}</defs><rect width="${w}" height="${h}" fill="#26282d"/>${k.svg}</svg>`; };
 let litKey = '';
-const lkey = () => view + tab + S.led + S.it[0].face + S.side + (view === 'home' ? look + S.it[0].text + S.it[0].font + S.wall.color + S.wall.tex : '');
+const lkey = () => view + tab + lightAt() + S.it.map(i => i.led + i.face + i.side).join() + (view === 'home' ? look + S.it[0].text + S.it[0].font + S.wall.color + S.wall.tex : '');
 function lightPics() {
   litKey = lkey();
-  if (view === 'app') { if ($('#lt')) $('#lt').innerHTML = LIGHTS.map(l => `<button type="button" data-set="light" data-v="${l[0]}">${lit(l[0], 'q' + l[0], 150, 74)}<span>${T(l[1])}</span></button>`).join(''); return; }
+  if (view === 'app') { if ($('#lt')) $('#lt').innerHTML = LIGHTS.map(l => `<button type="button" data-light="${l[0]}">${lit(l[0], 'q' + l[0], 150, 74)}<span>${T(l[1])}</span></button>`).join(''); return; }
   // на главной: название клиента в выбранном свечении
-  const s = clone(S); Object.assign(s, { layout: 'center', light: look, night: true, view: 18, fill: 74 }); s.wall.w = 340; s.wall.h = 200; s.back.type = 'none'; s.stroke.on = false;
+  const s = clone(S); Object.assign(s, { layout: 'center', night: true, view: 18, fill: 74 }); s.it[0].light = look; s.wall.w = 340; s.wall.h = 200; s.back.type = 'none'; s.stroke.on = false;
   if (!s.it[0].text.trim()) s.it[0].text = T('Вывеска'); if (lum(s.it[0].face) < .15) s.it[0].face = '#ffffff'; fit(s);
   const c = scene(s, 'g'); $('#lview').innerHTML = `<svg viewBox="0 0 340 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${T`Ваша вывеска, свечение: ${LNAME(look).toLowerCase()}`}"><defs>${c.defs}</defs>${c.svg}</svg>`;
   document.querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-pressed', b.dataset.look === look));
@@ -435,20 +519,22 @@ function sync() { // значения полей из состояния
   if ($('#mseg')) { const far = S.ship.to === 'region', reg = REG(S.ship.region), k = far + '|' + S.mount.on;
     if ($('#mseg').dataset.k !== k) { $('#mseg').dataset.k = k; $('#mseg').innerHTML = seg('mount.on', far ? [[false, T('Только отправка')], [true, T('Отправка и установка')]] : [[true, T('С установкой')], [false, T('Без установки')]], 'o2'); $('#mseg').querySelectorAll('[data-set]').forEach(e => e.setAttribute('aria-pressed', String(S.mount.on) === e.dataset.v)); }
     $('#mhint').textContent = far ? T`Установка в регионе от ${money(reg.mount)}. ${reg.ship === null ? T('Стоимость отправки уточнит менеджер.') : T`Отправка ${money(reg.ship)}.`}` : ''; h('#mhint', !far); }
-  h('#strokeF', !S.stroke.on); h('#ledF', S.light === 'none'); h('#backF', S.back.type === 'none'); h('#mountF', !S.mount.on);
+  h('#strokeF', !S.stroke.on); h('#ledF', S.it[lightAt()].light === 'none'); syncTurn();
+  document.querySelectorAll('[data-light]').forEach(e => e.setAttribute('aria-pressed', S.it[lightAt()].light === e.dataset.light)); document.querySelectorAll('[data-lit]').forEach(e => e.setAttribute('aria-pressed', e.dataset.lit === (lightOne() ? String(S.sel) : 'all'))); h('#backF', S.back.type === 'none'); h('#mountF', !S.mount.on);
   $('#zoom').setAttribute('aria-pressed', S.zoom); $('#undo').disabled = hist.length < 2; $('#fit').hidden = S.auto; $('#center').hidden = !S.it.some(i => i.dx || i.dy);
 }
 function warnings(p) {
-  const w = [], bg = S.back.type === 'none' ? S.wall.color : S.back.color, W = S.wall;
+  const w = [], bg = /rect|contour/.test(S.back.type) ? S.back.color : S.wall.color, W = S.wall;
   if (!p.items.length) w.push([T('Напишите текст, чтобы увидеть вывеску и цену.'), 'text', T('Написать')]);
   if (p.items.length && (p.b.x1 < -.5 || p.b.y1 < -.5 || p.b.x2 > W.w + .5 || p.b.y2 > W.h + .5)) w.push([T('Вывеска выходит за край стены.'), '', T('Вписать')]);
   for (const o of p.items) {
     if (o.g.miss) w.push([T`В шрифте ${fontName(S.it[o.i].font)} нет знаков «${esc(o.g.miss)}».`, 'text', T('Другой шрифт')]);
-    if (S.light !== 'none' && o.g.H < 12) w.push([T`Буквы ${n1(o.g.H)} см малы для диодов внутри. Нужно от 12 см.`, 'scheme', T('Размер')]);
+    if (S.it[o.i].light !== 'none' && o.g.H < 12) w.push([T`Буквы ${n1(o.g.H)} см малы для диодов внутри. Нужно от 12 см.`, 'text', T('Размер')]);
   }
-  if (/face|full/.test(S.light) && p.items.some(o => lum(o.face) < .15)) w.push([T('Тёмное лицо почти не пропускает свет. Лучше контражур.'), 'light', T('Свет')]);
+  if (isV(S) && p.items.length && W.h < W.w && S.it[0].size < 20) w.unshift([T`Столбику нужна высокая стена. Сейчас буквы всего ${n1(S.it[0].size)} см.`, 'place', T('Размер стены')]);
+  if (p.items.some(o => /face|full/.test(S.it[o.i].light) && lum(o.face) < .15)) w.push([T('Тёмное лицо почти не пропускает свет. Лучше контражур.'), 'light', T('Свет')]);
   if (!S.stroke.on && p.items.some(o => { const a = rgb(o.face), b = rgb(bg); return Math.hypot(...a.map((v, i) => v - b[i])) < 60; })) w.push([T('Буквы сливаются с фоном.'), 'body', T('Сменить цвет')]);
-  if (S.night && S.light === 'none') w.push([T('Подсветка не выбрана, поэтому ночью буквы тёмные.'), 'light', T('Выбрать свечение')]);
+  if (S.night && !litAny(S)) w.push([T('Подсветка не выбрана, поэтому ночью буквы тёмные.'), 'light', T('Выбрать свечение')]);
   return w.filter((x, i) => w.findIndex(y => y[0] === x[0]) === i);
 }
 const rowVal = v => v === null ? T('уточнит менеджер') : typeof v === 'string' ? v : money(v);
@@ -465,6 +551,7 @@ function draw() {
       <button type="button" class="main" data-send ${p.items.length ? '' : 'disabled'}>${T('Отправить')}</button>`;
   }
   if ($('#pdlg').open) priceBody(p);
+  if ($('#lsum')) $('#lsum').innerHTML = p.each.length < 2 ? '' : [...p.each].sort((a, b) => a.i - b.i).map(e => `<tr><td>${names()[e.i]}: ${LNAME(S.it[e.i].light).toLowerCase()}</td><td>${e.i === 2 ? money(e.one) : T`${money(e.one)} за букву`}</td></tr>`).join('');
   if ($('#facts')) { $('#facts').innerHTML = !m ? '' : [[T`${n1(m.H)} см`, ic ? T('высота значка') : T('высота буквы')], [T`${n1(m.w)} см`, ic ? T('ширина значка') : T('ширина в среднем')], [money(m.one), ic ? T('за значок') : T('за одну букву')], [`${n1(p.b.x2-p.b.x1)} × ${n1(p.b.y2-p.b.y1)}`, T('вся вывеска, см')]].map(x => `<div><b>${x[0]}</b>${x[1]}</div>`).join('');
     $('#each').hidden = !m || ic; if (m && !ic) $('#each table').innerHTML = o.g.letters.map(l => `<tr><td>${esc(l.ch)}</td><td>${T`${n1(l.w)} × ${n1(l.h)} см`}</td></tr>`).join(''); }
   if (litKey !== lkey()) { clearTimeout(draw.l); draw.l = setTimeout(() => { lightPics(); sync(); }, 150); }
@@ -538,9 +625,11 @@ function assign(path, v) {
   set(S, path, v);
   if (/size$/.test(path)) S.auto = false;
   if (S.step === 1 && /^wall/.test(path)) fit(S);
+  if (/led$/.test(path)) setEach('led', v);
 }
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.id === 'rotR' || t.id === 'rotN') { const v = parseFloat(t.value); if (v >= -180 && v <= 180) setTurn(v); return; }
   if (t.id === 'fq') { fq = t.value; fontPics(); return sync(); }
   if (t.dataset.b) { let v = t.value;
     if (t.type === 'number') { const n = parseFloat(v), [a, b] = limOf(t.dataset.b); if (!(n >= a && n <= b)) return; }
@@ -561,20 +650,24 @@ document.addEventListener('click', e => {
   if (b.classList.contains('q')) return showTip(b, esc(b.dataset.tip));
   if (b.dataset.tab) { tab = b.dataset.tab; buildPanel(true); draw(); if (b.closest('.rail')) $(`#rail [data-tab="${tab}"]`).focus({ preventScroll: true }); return; }
   if (b.dataset.look) { look = b.dataset.look; return lightPics(); }
-  if (b.id === 'lapply') { S.light = look; S.night = look !== 'none'; save(); return open('light'); }
+  if (b.dataset.rl) { rl = +b.dataset.rl; return syncTurn(); }
+  if (b.dataset.rot) return setTurn(+b.dataset.rot);
+  if (b.dataset.lit) { const v = b.dataset.lit; if (v === 'all') { const c = S.it[lightAt()]; lone = false; S.it.forEach(i => { i.light = c.light; i.led = c.led; }); } else { lone = true; S.sel = +v; } buildPanel(); return changed(); }
+  if (b.dataset.light) { setEach('light', b.dataset.light); if (litAny(S)) S.night = true; return changed(); }
+  if (b.id === 'lapply') { lone = false; S.it.forEach(i => { i.light = look; }); S.night = look !== 'none'; save(); return open('light'); }
   if (b.id === 'go' || b.id === 'go2') return go();
   if (b.id === 'tour' || b.dataset.tourstart !== undefined) return tour(0);
   if (b.id === 'calc') { priceBody(price(S)); return $('#pdlg').showModal(); }
   if (b.dataset.set) { const p = b.dataset.set; assign(p, b.dataset.v);
-    if (p === 'sel') buildPanel();
+    if (p === 'sel') rl = -1; if (p === 'sel' || p === 'back.type') buildPanel();
     if (/font$/.test(p)) loadFont(b.dataset.v).then(() => { fontPics(); changed(); });
-    if (p === 'light' && S.light !== 'none') S.night = true;
     return changed(); }
   if (b.id === 'fbtn') { fopen = !fopen; fontPics(); return sync(); }
   if (b.dataset.fcat) { fcat = b.dataset.fcat; fontPics(); return sync(); }
   if (b.dataset.night) { S.night = b.dataset.night === '1'; return changed(); }
   if (b.id === 'next') { if (S.step > 1) return open(); layoutPics($('#layouts')); return $('#ldlg').showModal(); }
-  if (b.dataset.layout) { S.layout = b.dataset.layout; S.sel = 0; S.auto = true; fit(S);
+  if (b.dataset.vert) { if (isV(S) === (b.dataset.vert === '1')) return; setLayout(S, b.dataset.vert === '1' ? 'vert' : 'center'); S.sel = 0; rl = -1; S.auto = true; fit(S); buildPanel(true); return changed(); }
+  if (b.dataset.layout) { setLayout(S, b.dataset.layout); S.sel = 0; rl = -1; S.auto = true; fit(S);
     if (view === 'home') { S.step = 2; $('#ldlg').close(); fit(S); save(); return open('text'); }
     buildPanel(); return changed(); }
   if (b.dataset.close !== undefined) return b.closest('dialog').close();
@@ -583,7 +676,7 @@ document.addEventListener('click', e => {
   if (b.id === 'fit' || b.dataset.fit !== undefined) { S.auto = true; fit(S); buildPanel(); return changed(); }
   if (b.id === 'center') { S.it.forEach(i => { i.dx = i.dy = 0; }); return changed(); }
   if (b.id === 'zoom') { S.zoom = !S.zoom; return changed(false); }
-  if (b.id === 'reset') { S = clone(DEF); fit(S); fopen = false; tab = 'place'; save(); location.hash = 'home'; if (view !== 'home') show('home'); scrollTo(0, 0); return; }
+  if (b.id === 'reset') { S = clone(DEF); fit(S); fopen = lone = false; tab = 'place'; save(); location.hash = 'home'; if (view !== 'home') show('home'); scrollTo(0, 0); return; }
   if (b.id === 'undo') { save(); if (hist.length > 1) { hist.pop(); last = hist[hist.length - 1]; S = sane(JSON.parse(last)); if (S.step === 1) S.step = 2; loadUsed(S).then(() => { buildPanel(); changed(false); }); store('sign-v2', last); } }
 });
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
@@ -593,18 +686,20 @@ let dr = null; // перетаскивание по стене
 const stage = $('#stage');
 stage.addEventListener('pointerdown', e => {
   const g = e.target.closest('[data-i]'); if (!g) return; if (step >= 0) tour(-1);
-  const i = +g.dataset.i; if (S.sel !== i) { S.sel = i; buildPanel(); }
+  const i = +g.dataset.i; if (S.sel !== i || (tab === 'light' && active(S).length > 1 && !lightOne())) { S.sel = i; rl = -1; if (tab === 'light') lone = true; buildPanel(); }
   const m = stage.querySelector('svg').getScreenCTM(); dr = { i, x: e.clientX, y: e.clientY, k: 1 / m.a, dx: S.it[i].dx, dy: S.it[i].dy, moved: false };
   stage.setPointerCapture(e.pointerId); e.preventDefault();
 });
 stage.addEventListener('pointermove', e => { if (!dr) return; if (!dr.moved && Math.hypot(e.clientX - dr.x, e.clientY - dr.y) < 5) return; dr.moved = true;
   const it = S.it[dr.i], sn = 8 * dr.k, f = v => Math.abs(v) < sn ? 0 : Math.round(v);
   it.dx = clamp(f(dr.dx + (e.clientX - dr.x) * dr.k), -3000, 3000); it.dy = clamp(f(dr.dy + (e.clientY - dr.y) * dr.k), -3000, 3000); changed(); });
-for (const ev of ['pointerup', 'pointercancel']) stage.addEventListener(ev, () => { if (dr && !dr.moved && tab !== 'text' && tab !== 'body') { tab = 'text'; buildPanel(true); } dr = null; });
+for (const ev of ['pointerup', 'pointercancel']) stage.addEventListener(ev, () => { if (dr && !dr.moved && tab !== 'text' && tab !== 'body' && tab !== 'light' && !(tab === 'scheme' && isV(S))) { tab = 'text'; buildPanel(true); } dr = null; });
 
 function layoutPics(el) {
-  el.innerHTML = LAYOUTS.map(([id, t]) => { const s = clone(S); s.layout = id; s.light = 'none'; s.night = false; s.view = 0; s.depth = 2; s.back.type = 'none'; s.wall.tex = 'smooth'; if (!s.it[0].text.trim()) s.it[0].text = T('Вывеска'); if (!s.it[1].text.trim()) s.it[1].text = T('подпись'); s.auto = true; fit(s);
-    const { items } = place(s); return `<button type="button" data-layout="${id}" aria-pressed="${S.step > 1 && S.layout === id}"><svg viewBox="0 0 ${s.wall.w} ${s.wall.h}" aria-hidden="true"><rect width="100%" height="100%" fill="${s.wall.color}"/>${items.map(o => `<path transform="translate(${o.x} ${o.y})" d="${o.g.d}" fill="${o.face}"/>`).join('')}</svg><span>${T(t)}<br><b>${T`буква ${n1(s.it[0].size)} см`}</b></span></button>`; }).join('');
+  const pic = ([id, t]) => { const s = clone(S); if (id !== S.layout) setLayout(s, id); s.it.forEach(i => { i.light = 'none'; }); s.night = false; s.view = 0; s.depth = 2; s.back.type = 'none'; s.wall.tex = 'smooth'; if (!s.it[0].text.trim()) s.it[0].text = T('Вывеска'); if (!s.it[1].text.trim()) s.it[1].text = T('подпись'); s.auto = true; fit(s);
+    const v = isV(s), vw = v ? Math.min(s.wall.w, s.wall.h * 2.5) : s.wall.w, { items } = place(s); return `<button type="button" data-layout="${id}" aria-pressed="${S.step > 1 && S.layout === id}"><svg viewBox="${r3((s.wall.w - vw) / 2)} 0 ${r3(vw)} ${s.wall.h}" aria-hidden="true"><rect width="${s.wall.w}" height="${s.wall.h}" fill="${s.wall.color}"/>${items.map(o => `<path transform="translate(${o.x} ${o.y})" d="${o.g.d}" fill="${o.face}"/>`).join('')}</svg><span>${T(t)}<br><b>${T`буква ${n1(s.it[0].size)} см`}</b></span></button>`; };
+  if (el.id === 'lay2') { el.innerHTML = LAYOUTS.filter(l => !!l[2].v === isV(S)).map(pic).join(''); return; }
+  el.innerHTML = [['Строкой', false], ['Столбиком', true]].map(([t, v]) => `<h3 class="sub">${T(t)}</h3>` + LAYOUTS.filter(l => !!l[2].v === v).map(pic).join('')).join('');
 }
 
 /* ---------- отправка ---------- */
@@ -657,16 +752,19 @@ function openCall() {
   gate('#cwa', 'c'); gate('#ctg', 'c'); if ($('#cgo')) $('#cgo').onclick = () => sendAuto($('#cgo'), 'call', 'c', $('#cbody'), t => { $('#cmsg').textContent = t; });
   callHref(); $('#cdlg').showModal(); if (!who.name) $('#cn').focus();
 }
+const look2 = i => T`, борт ${i.side}, свечение: ${LNAME(i.light).toLowerCase()}` + (i.light === 'none' ? '' : T`, свет ${i.led}`);
 function specs() { // данные заявки: для сообщения и для эскиза
   const p = price(S), W = S.wall, b = p.b, L = [[T('Место'), T`${W.kind === 'wall' ? T('стена') : T('парапет')} ${n1(W.w)} × ${n1(W.h)} см, цвет RGB ${rgb(W.color).join(', ')}`]];
   const far = S.ship.to === 'region', w = whoOk(); if (w) L.unshift([T('Клиент'), `${w.name}, ${nice(w.phone)}`]);
   L.push([T('Где установить'), [far ? T(REG(S.ship.region).name) : S.ship.addr.trim() || S.mount.on ? T(CFG.city) : T('самовывоз, ') + T(CFG.city), far && S.ship.town.trim(), S.ship.addr.trim()].filter(Boolean).join(', ')]);
   if (p.items.length) L.push([T('Положение на стене'), T`слева ${n1(b.x1)} см, справа ${n1(W.w - b.x2)} см, сверху ${n1(b.y1)} см, снизу ${n1(W.h - b.y2)} см`]);
-  for (const o of p.items) { const i = S.it[o.i]; L.push(i.icon ? [T('Значок'), T`${T(SIGN_ICONS.find(x => x.id === i.icon).name)}, ${n1(i.size)} см, цвет ${i.face}`] : [T('Текст'), T`«${i.text.trim()}», шрифт ${fontName(i.font)}, буква ${n1(i.size)} см, цвет ${i.face}`]); }
-  L.push([T('Размер вывески'), T`${n1(b.x2 - b.x1)} × ${n1(b.y2 - b.y1)} см, глубина ${n1(S.depth)} см, борт ${S.side}`]);
-  L.push([T('Свечение'), LNAME(S.light).toLowerCase() + (S.light === 'none' ? '' : T`, свет ${S.led}`)]);
+  for (const o of p.items) { const i = S.it[o.i]; L.push(i.icon ? [T('Значок'), T`${T(SIGN_ICONS.find(x => x.id === i.icon).name)}, ${n1(i.size)} см, цвет ${i.face}` + look2(i)] : [T('Текст'), T`«${i.text.trim()}», шрифт ${fontName(i.font)}, буква ${n1(i.size)} см, цвет ${i.face}` + look2(i)]); }
+  const turned = isV(S) ? layoutOf(S).rows.map(n => S.it[n]).filter(i => i.text.trim() && (i.turn || /\d/.test(i.rot))).map(i => /\d/.test(i.rot) ? [...i.text].map((c, n) => c === ' ' ? '' : `${c} ${angle(i, n)}°`).filter(Boolean).join(', ') : `«${i.text.trim()}» ${i.turn}°`).join('; ') : '';
+  L.push([T('Схема'), T(LAYOUTS.find(l => l[0] === S.layout)[1]) + (turned ? T`, поворот букв: ${turned}` : '')]);
+  L.push([T('Размер вывески'), T`${n1(b.x2 - b.x1)} × ${n1(b.y2 - b.y1)} см, глубина ${n1(S.depth)} см`]);
   if (S.stroke.on) L.push([T('Обводка'), T`${n1(S.stroke.w)} см, ${S.stroke.color}`]);
-  if (S.back.type !== 'none') L.push([T('Подложка'), T`${{ rect: T('прямоугольник'), pill: T('скруглённая'), contour: T('по контуру букв') }[S.back.type]}, отступ ${n1(S.back.pad)} см, ${S.back.color}`]);
+  if (S.back.type === 'frame') L.push([T('Железный каркас'), T`${n1(frame(S, p.items, place(S).box).m)} м трубы, выступ ${n1(S.back.pad)} см, цвет ${S.back.color}`]);
+  else if (S.back.type !== 'none') L.push([T('Подложка'), T`${{ rect: T('прямоугольник'), contour: T('по контуру букв') }[S.back.type]}, отступ ${n1(S.back.pad)} см, ${S.back.color}`]);
   L.push([T('Установка'), S.mount.on ? T`нужна, высота ${{ low: T('до 4 м'), mid: T('4–8 м'), high: T('выше 8 м') }[S.mount.h]}` : far ? T('не нужна, только отправка') : T('не нужна')]);
   L.push([T('Сервисная гарантия'), S.service ? T('1 год') : T('без гарантии')]);
   return { L, sum: money(p.total) + (p.open ? T(' без стоимости отправки') : '') };
@@ -677,7 +775,7 @@ function brief(withLink) {
 }
 const svgImg = svg => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })); });
 async function sketch() { // готовый эскиз: вид днём и ночью, размеры, данные заказа
-  const W = 1600, M = 48, wall = S.wall, side = S.light !== 'none' && wall.h / wall.w > .4, views = S.light === 'none' ? [false] : [false, true];
+  const W = 1600, M = 48, wall = S.wall, side = litAny(S) && wall.h / wall.w > .4, views = litAny(S) ? [false, true] : [false];
   const vw = side ? (W - 2*M - 32) / 2 : W - 2*M, u = side ? 520 : 760, uh = Math.min((u - 78) * wall.h / wall.w + 74, side ? 520 : 600), vh = vw / u * uh;
   const imgs = await Promise.all(views.map(n => { const s = clone(S); s.night = n; return svgImg(stageSvg(s, u, uh, true).replace(/width="[^"]*" height="[^"]*" font-family/, `width="${Math.round(vw)}" height="${Math.round(vh)}" font-family`)); }));
   const { L, sum } = specs(), c = document.createElement('canvas'), x = c.getContext('2d'), F = (w, z) => `${w} ${z}px Roboto, Arial, sans-serif`;

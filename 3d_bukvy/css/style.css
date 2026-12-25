@@ -107,7 +107,10 @@ details{margin-bottom:14px}summary{cursor:pointer;padding:8px 0;font-size:15px;m
 .br{width:100%;border-collapse:collapse;font-size:15px}.br td{padding:9px 0;border-top:1px solid var(--line);vertical-align:top}.br td:last-child{text-align:right;white-space:nowrap;padding-left:16px;font-variant-numeric:tabular-nums}.br tr:last-child td{font-weight:600}
 .layouts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}.panel .layouts{grid-template-columns:1fr 1fr}
 .layouts button{padding:8px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.3;text-align:left}.layouts svg{width:100%;height:58px;display:block}.layouts b{font-weight:600;color:var(--mute)}.layouts [aria-pressed=true] b{color:#fff}
-.icons{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:16px}.icons button{padding:8px;height:48px}.icons svg{width:100%;height:100%}
+.sub{font:500 17px/1.3 Oswald,sans-serif;color:var(--mute);margin:4px 0 10px}.layouts .sub{grid-column:1/-1;margin:2px 0 -2px}.layouts button+.sub{margin-top:10px}
+.o4{grid-template-columns:repeat(4,1fr)}.turn{background:var(--softer);border-radius:12px;padding:12px;margin-bottom:16px}.turn .opts button{font-size:14px;padding:8px 2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.chips button{min-width:44px;padding:6px 8px;font-weight:600;font-size:17px}.chips span{display:inline-block;transition:transform .2s}
+#lsum:empty{display:none}#lsum{margin-bottom:14px}#lsum tr:last-child td{font-weight:400}.icons{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:16px}.icons button{padding:8px;height:48px}.icons svg{width:100%;height:100%}
 .lt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}.lt button{padding:0;overflow:hidden;font-size:14px;line-height:1.2}.lt svg{width:100%;height:74px;display:block}.lt span{padding:8px 4px;display:block}
 .fsel{margin-bottom:16px;background:var(--softer);border-radius:10px}.fsel svg{height:28px;width:100%;display:block}.fsel small{font-size:13px;line-height:1.2;color:var(--mute);display:block;margin-top:5px}
 #fbtn{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:11px 14px}#fbtn>span{flex:1}#fbtn>svg{width:24px;height:24px;flex:none}#fbtn[aria-expanded=true]>svg{transform:rotate(180deg)}

@@ -16,7 +16,7 @@ window.readPrices = (text, C) => {
     'цена за 1 см высоты одной буквы': { 'без подсветки': N(L, 'none'), 'лицевое': N(L, 'face'), 'контражур': N(L, 'halo'), 'лицо и контражур': N(L, 'faceHalo'), 'боковое': N(L, 'side'), 'лицо и борт': N(L, 'full'), 'открытые диоды': N(L, 'pixels'), 'неон по контуру': N(L, 'neon') },
     'наценка за большие буквы, %': (k, v) => { const m = k.match(/^до (\d+)/), x = num(v); if (!m && !/^выше/.test(k)) return 'начните строку с «до 60 см» или «выше»'; if (!(x >= 0)) return 'нужно число'; H.push({ upTo: m ? +m[1] : 1e9, k: pct(x) }); },
     'глубина, знаки и значок': { 'обычная глубина борта, см': N(P, 'depthBase'), 'наценка за каждый см глубже, %': N(P, 'depthPerCm', part), 'точка и запятая, %': N(P, 'markK', part), 'значок, %': N(P, 'iconK', part) },
-    'обводка, подложка, питание': { 'обводка за 1 м': N(P, 'strokePerM'), 'подложка за 1 м2': N(P, 'backingPerM2'), 'подложка по контуру букв, наценка %': N(P, 'backingContourK', pct), 'блок питания за 1 шт': N(P, 'powerUnitPrice'), 'мощность блока питания, вт': N(P, 'powerUnitW', x => x, 1), 'расход подсветки на 1 м2 букв, вт': N(P, 'powerWPerM2') },
+    'обводка, подложка, питание': { 'обводка за 1 м': N(P, 'strokePerM'), 'подложка за 1 м2': N(P, 'backingPerM2'), 'подложка по контуру букв, наценка %': N(P, 'backingContourK', pct), 'железный каркас за 1 м': N(P, 'framePerM'), 'блок питания за 1 шт': N(P, 'powerUnitPrice'), 'мощность блока питания, вт': N(P, 'powerUnitW', x => x, 1), 'расход подсветки на 1 м2 букв, вт': N(P, 'powerWPerM2') },
     'установка': { 'выезд по городу': N(P, 'mountBase'), 'за 1 м2 вывески': N(P, 'mountPerM2'), 'высота 4-8 м, наценка %': N(M, 'mid', pct), 'высота выше 8 м, наценка %': N(M, 'high', pct) },
     'заказ и гарантия': { 'минимальный заказ': N(P, 'minOrder'), 'скидка без гарантии, %': v => { const x = num(v); if (!(x >= 0 && x <= 100)) return 'нужно число от 0 до 100'; P.noWarranty = x / 100; } },
     'регионы: установка от': (k, v, name) => { const x = num(v), r = region(name); if (!(x >= 0)) { if (r) reg.push(r); return 'нужно число'; } reg.push({ id: r ? r.id : norm(name), name, ship: r ? r.ship : null, mount: x }); },
@@ -55,7 +55,7 @@ if (typeof document !== 'undefined') (async () => {
   if (text) try { res = window.readPrices(text, C); } catch (e) { window.SIGN_CONFIG = JSON.parse(spare); res.bad.push('Файл не удалось прочитать. Работают запасные цены.'); }
   if (!from) res.bad.unshift('Файл prices.txt не загрузился. Если вы открыли сайт двойным щелчком, это нормально: проверяйте цены на сайте в интернете.');
   res.bad.forEach(t => console.warn('prices.txt: ' + t));
-  const s = document.createElement('script'); s.src = 'js/app.js'; document.body.append(s);
+  const s = document.createElement('script'); s.src = 'js/app.js?v=3'; document.body.append(s);
   if (/[?&]check/.test(location.search)) { // проверка файла для владельца
     const d = document.createElement('dialog'), add = (tag, t, p = d) => { const e = document.createElement(tag); e.textContent = t; p.append(e); return e; };
     const h = add('h2', res.bad.length ? 'В prices.txt есть ошибки: ' + res.bad.length : 'prices.txt в порядке'); h.style.cssText = 'font-size:30px;margin-bottom:12px;outline:0'; h.tabIndex = -1; h.autofocus = true;
