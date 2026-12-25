@@ -133,6 +133,9 @@ dialog::backdrop{background:#0b0b0ccc}.dh{display:flex;justify-content:space-bet
 #tip .ta{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px}#tip button{min-height:36px;padding:6px 14px;font-size:14px;background:none;color:#4b5563}#tip button.main{background:var(--b);color:#fff}
 .mark{outline:2px solid #fff!important;outline-offset:2px}
 
+.top nav a,.top .tel,.top>button{white-space:nowrap}
+@media(max-width:1320px){.top .tel{display:none}}
+@media(max-width:1160px){.top nav a:not(:first-child){display:none}}
 @media(max-width:1180px) and (min-width:1001px){#app{grid-template-columns:76px 330px minmax(0,1fr)}.kv div:nth-child(3){display:none}}
 @media(max-width:1000px){
   .top{height:56px;padding:0 16px}.top nav,.tel,.apptools .wide{display:none}.callb{width:44px;padding:0;justify-content:center}.callb span{display:none}.top>.main{white-space:nowrap;padding:8px 12px}.top{gap:8px}.lang summary{padding:0 4px 0 9px;font-size:14px}.lang summary svg{width:17px;height:17px}.brand svg{height:26px}.brand span{font-size:10px;margin-top:4px}
