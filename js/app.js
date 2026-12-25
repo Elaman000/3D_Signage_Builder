@@ -10,10 +10,23 @@ const had = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e)
 const SITE = {
   phone: '+996 550 50 16 45', wa: '996550501646', waName: '@wesoft', address: '', city: 'Ош', mail: 'wesoft.kgz@gmail.com', visits: true, osh: 2, exp: 5,
   lead: 'https://divine-waterfall-b958.kylychbekuuluelaman2002.workers.dev',
-  builder: '3d_bukvy/', links: { telegram: 'https://t.me/wesoft_kg', instagram: 'https://www.instagram.com/wesoft/', facebook: 'https://www.facebook.com/wesoft' }, film: '', real: false,
+  builder: '3d_bukvy/', links: { telegram: 'https://t.me/wesoft_kg', instagram: 'https://www.instagram.com/wesoft/', facebook: 'https://www.facebook.com/wesoft' }, film: '', real: true,
   other: [['Информационные стенды', 'Планы этажей, правила, уголок потребителя'], ['Баннеры и плакаты', 'Акции, открытие, сезонные предложения'], ['Неоновые надписи', 'Гибкий неон для интерьера и фотозон'], ['Логотип для ресепшен', 'Объёмный знак или надпись внутри офиса'], ['Меню и ценники', 'Для кафе, кофеен и магазинов'], ['Ремонт вывесок', 'Замена диодов, блоков питания и крепления']],
-  works: [['p_citystroy.jpg', 'Сити Строй', 'Объёмные буквы, лицевая подсветка'], ['p_boss.jpg', 'Boss Barbershop', 'Буквы на подложке'], ['p_office.jpg', 'Офис продаж', 'Лицевая подсветка и контражур'], ['p_glass.jpg', 'Знак на витрине', 'Объёмный логотип на стекле'],
-    ['p_toykana.jpg', 'Тойкана', 'Тёплая подсветка букв'], ['p_coffee.jpg', 'Кофе', 'Контражур: свет падает на стену'], ['p_pharmacy.jpg', 'Аптека', 'Лайтбокс и световой крест'], ['p_doner.jpg', 'Донер', 'Красные буквы с ореолом']]
+  works: [['r_justice.mp4', 'Юстиция үйү', 'Вертикальная вывеска на фасаде', '60%'],
+    ['r_alymbek.jpg', 'ТЦ «Алымбек Датка»', 'Золотые объёмные буквы на фасаде', '22%'],
+    ['r_titan.mp4', 'Титан Barbershop', 'Световая вывеска и логотип на ресепшен', '15%'],
+    ['r_mangal.mp4', 'Мангал үй', 'Объёмные буквы с логотипом', '35%'],
+    ['r_zabiha.mp4', 'ZABIHA', 'Объёмный логотип с контражуром', '62%'],
+    ['r_ihlas.jpg', 'Ихлас, тез татым', 'Оформление фастфуда', '25%'],
+    ['r_boss.jpg', 'Boss Barbershop', 'Световая вывеска над входом', '35%'],
+    ['r_citystroy_desk.mp4', 'Сити Строй', 'Логотип на стойке ресепшен', '70%'],
+    ['r_citystroy.mp4', 'Сити Строй', 'Объёмные буквы на фасаде', '55%'],
+    ['r_citystroy_auto.jpg', 'Сити Строй', 'Брендирование авто', '55%'],
+    ['r_alymbek_a.jpg', 'ТЦ «Алымбек Датка»', 'Золотые буквы до монтажа', '50%'],
+    ['r_print.mp4', 'Печать баннера', 'Широкоформатная печать', '50%'],
+    ['r_boss2.mp4', 'Boss Barbershop', 'Вывеска крупным планом', '55%'],
+    ['r_alymbek2.jpg', 'ТЦ «Алымбек Датка»', 'Буквы над входом', '50%'],
+    ['r_citystroy_night.jpg', 'Сити Строй', 'Вывеска ночью', '35% 50%']]
 };
 const PRICE = { none: 35, face: 55, halo: 65, full: 85, up: [], min: 5000, call: 3000, m2: 900, region: 6000 };
 
@@ -40,7 +53,7 @@ function readSite(text) {
   if (f['другие заказы']) SITE.other = f['другие заказы'];
   SITE.film = ((l('видео о компании') || '').match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/) || [])[1] || '';
   const p = f['проекты'] || []; SITE.real = /^да/i.test(val(f, 'проекты', 'настоящие фото') || '');
-  const w2 = p.filter(r => /\.(jpe?g|png|webp)$/i.test(r[0])).map(r => [r[0], ...r[1].split('|').map(s => s.trim())]); if (w2.length) SITE.works = w2;
+  const w2 = p.filter(r => /\.(jpe?g|png|webp|mp4|webm)$/i.test(r[0])).map(r => [r[0], ...r[1].split('|').map(s => s.trim())]); if (w2.length) SITE.works = w2;
 }
 function readPrices(text) {
   const f = parse(text), c = k => val(f, 'контакты', k);
@@ -96,16 +109,26 @@ let settle; cards.addEventListener('scroll', () => { clearTimeout(settle); settl
   let b = 0; w.forEach((c, i) => { if (Math.abs(c.offsetLeft - w[0].offsetLeft - x) < Math.abs(w[b].offsetLeft - w[0].offsetLeft - x)) b = i; }); if (x + cards.clientWidth >= cards.scrollWidth - 4) b = w.length - 1; if (b !== cur) { cur = b; drawDetail(); } }, 120); }, { passive: true });
 
 /* ---------- проекты ---------- */
-let all = false, shown = 0; const box = $('#wgrid'), view = $('#view');
+const FIRST = 8; let all = false, shown = 0, wkey = ''; const box = $('#wgrid'), view = $('#view');
+const isFilm = f => /\.(mp4|webm)$/i.test(f), cover = f => 'img/' + f.replace(/\.\w+$/, '.jpg');
+const focus = v => /^\d{1,3}%$/.test(v || '') ? '50% ' + v : /^\d{1,3}% \d{1,3}%$/.test(v || '') ? v : '50% 50%';
+const clip = (w, extra) => `<video muted loop playsinline disablepictureinpicture preload="none" poster="${esc(cover(w[0]))}" src="img/${esc(w[0])}" ${extra}></video>`;
+const seen = new IntersectionObserver(es => es.forEach(e => { e.isIntersecting && !view.open ? e.target.play().catch(() => {}) : e.target.pause(); }), { threshold: .35 }); // видео идёт, только пока плитка на экране
+const quiet = calm || navigator.connection?.saveData; // экономия трафика: видео включается по нажатию
 function drawWorks() {
-  const L = SITE.works; $('#wtitle').innerHTML = (SITE.real ? ['Реальные', 'решения'] : ['Примеры', 'вывесок']).map(t => esc(T(t))).join('<br>');
+  const L = SITE.works, key = JSON.stringify([L, all, SITE.real, T.lang()]); if (key === wkey) return; wkey = key; seen.disconnect();
+  $('#wtitle').innerHTML = (SITE.real ? ['Реальные', 'решения'] : ['Примеры', 'вывесок']).map(t => esc(T(t))).join('<br>');
   $('#wnote').textContent = SITE.real ? '' : T('3D-визуализации разных типов вывесок');
-  box.innerHTML = L.slice(0, all ? L.length : 4).map((w, i) => `<button type="button" data-w="${i}" aria-label="${esc(T(w[1] || ''))}"><img src="img/${esc(w[0])}" alt="" width="1000" height="680" loading="lazy"></button>`).join('');
-  $('#all').hidden = L.length < 5; $('#all').setAttribute('aria-expanded', all); $('#all').innerHTML = esc(T(all ? 'Свернуть' : 'Все проекты')) + ico(all ? 'x' : 'right');
+  box.innerHTML = L.slice(0, all ? L.length : FIRST).map((w, i) => { const at = `style="object-position:${focus(w[3])}"`, f = isFilm(w[0]);
+    return `<button type="button" data-w="${i}">${f ? clip(w, at + ' aria-hidden="true"') + `<i class="film">${ico('play')}</i>` : `<img src="img/${esc(w[0])}" alt="" loading="lazy" ${at}>`}<span><b>${esc(T(w[1] || ''))}</b>${esc(T(w[2] || ''))}</span></button>`; }).join('');
+  if (!quiet) box.querySelectorAll('video').forEach(v => seen.observe(v));
+  $('#all').hidden = L.length <= FIRST; $('#all').setAttribute('aria-expanded', all); $('#all').innerHTML = esc(T(all ? 'Свернуть' : 'Все проекты')) + ico(all ? 'x' : 'right');
 }
 $('#all').onclick = () => { all = !all; drawWorks(); };
-const look = i => { const L = SITE.works; shown = (i + L.length) % L.length; const w = L[shown]; $('#vi').src = 'img/' + w[0]; $('#vi').alt = T(w[1] || ''); $('#vt').textContent = T(w[1] || ''); $('#vd').textContent = T(w[2] || ''); };
-box.onclick = e => { const b = e.target.closest('[data-w]'); if (b) { look(+b.dataset.w); view.showModal(); } };
+const look = i => { const L = SITE.works; shown = (i + L.length) % L.length; const w = L[shown], m = $('#vm'); m.innerHTML = isFilm(w[0]) ? clip(w, `aria-label="${esc(T(w[1] || ''))}"`) : `<img src="img/${esc(w[0])}" alt="${esc(T(w[1] || ''))}">`; const v = m.querySelector('video'); if (v) { v.play().catch(() => {}); v.onclick = () => v.paused ? v.play() : v.pause(); }
+  $('#vt').textContent = T(w[1] || ''); $('#vd').textContent = T(w[2] || ''); };
+box.onclick = e => { const b = e.target.closest('[data-w]'); if (b) { box.querySelectorAll('video').forEach(v => v.pause()); view.showModal(); look(+b.dataset.w); } };
+view.addEventListener('close', () => { $('#vm').innerHTML = ''; seen.disconnect(); if (!quiet) box.querySelectorAll('video').forEach(v => seen.observe(v)); });
 $('#vprev').onclick = () => look(shown - 1); $('#vnext').onclick = () => look(shown + 1);
 view.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') look(shown - 1); if (e.key === 'ArrowRight') look(shown + 1); });
 
