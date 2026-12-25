@@ -143,6 +143,7 @@ dialog{border:1px solid var(--line);border-radius:26px;background:#101117;color:
 .view{width:min(1100px,calc(100vw - 24px));padding:0;overflow:hidden}.view img{width:100%;max-height:calc(100dvh - 130px);object-fit:cover}.view figcaption{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding:18px 24px 20px}.view figcaption b{font-size:19px}.view figcaption span{color:var(--mute)}
 .view .round{position:absolute;background:#07080cd9}.vp{left:16px;top:44%}.vn{right:16px;top:44%}.vx{right:16px;top:16px}.film iframe{display:block;width:100%;aspect-ratio:16/9;border:0}
 
+@media(max-width:1180px) and (min-width:1021px){.card h3{max-width:40%}}
 @media(max-width:1180px){.top .ghost{display:none}}
 @media(max-width:1020px){
   .sum{grid-template-columns:minmax(0,1fr) auto}
