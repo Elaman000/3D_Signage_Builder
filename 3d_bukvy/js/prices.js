@@ -1,4 +1,4 @@
-/* Читает prices.txt и подставляет цены в SIGN_CONFIG.
+/* Читает prices.txt из корня сайта и подставляет цены в SIGN_CONFIG.
    Если в строке ошибка, для неё остаётся запасное значение из config.js. */
 window.readPrices = (text, C) => {
   const P = C.prices, bad = [], good = [];
@@ -12,7 +12,7 @@ window.readPrices = (text, C) => {
   const L = P.perCm, M = P.mountHeight;
   const region = name => C.regions.find(r => norm(r.name) === norm(name));
   const SEC = {
-    'контакты': { 'название': T('company'), 'телефон': T('phone'), 'whatsapp': phone, 'адрес': T('address'), 'telegram': v => { const t = v.replace(/^(https?:\/\/)?t\.me\//i, '').replace(/^@/, ''); if (t && !/^\w{5,32}$/.test(t)) return 'нужно имя в Telegram, например wesoft_osh'; C.telegram = t; }, 'скрипт заявок': v => { if (v && !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])\S+$/.test(v)) return 'адрес должен начинаться с https://'; C.leadUrl = v; }, 'город': T('city'), 'валюта': T('currency'), 'цены примерные': yes },
+    'контакты': { 'название': T('company'), 'телефон': T('phone'), 'whatsapp': phone, 'адрес': T('address'), 'telegram': v => { const t = v.replace(/^(https?:\/\/)?t\.me\//i, '').replace(/^@/, ''); if (t && !/^\w{5,32}$/.test(t)) return 'нужно имя в Telegram, например wesoft_osh'; C.telegram = t; }, 'скрипт заявок': v => { if (v && !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:/])\S+$/.test(v)) return 'адрес должен начинаться с https://'; C.leadUrl = v; }, 'город': T('city'), 'валюта': T('currency'), 'цены примерные': yes, 'сообщать о посещениях': v => { C.visits = !/^(нет|no|0|-)$/i.test(v); } },
     'цена за 1 см высоты одной буквы': { 'без подсветки': N(L, 'none'), 'лицевое': N(L, 'face'), 'контражур': N(L, 'halo'), 'лицо и контражур': N(L, 'faceHalo'), 'боковое': N(L, 'side'), 'лицо и борт': N(L, 'full'), 'открытые диоды': N(L, 'pixels'), 'неон по контуру': N(L, 'neon') },
     'наценка за большие буквы, %': (k, v) => { const m = k.match(/^до (\d+)/), x = num(v); if (!m && !/^выше/.test(k)) return 'начните строку с «до 60 см» или «выше»'; if (!(x >= 0)) return 'нужно число'; H.push({ upTo: m ? +m[1] : 1e9, k: pct(x) }); },
     'глубина, знаки и значок': { 'обычная глубина борта, см': N(P, 'depthBase'), 'наценка за каждый см глубже, %': N(P, 'depthPerCm', part), 'точка и запятая, %': N(P, 'markK', part), 'значок, %': N(P, 'iconK', part) },
@@ -47,7 +47,7 @@ window.readPrices = (text, C) => {
 if (typeof document !== 'undefined') (async () => {
   const C = window.SIGN_CONFIG, spare = JSON.stringify(C); let text = '', res = { bad: [], good: [] }, from = 'prices.txt';
   try {
-    const r = await fetch('prices.txt', { cache: 'no-cache', signal: AbortSignal.timeout(5000) }); if (!r.ok) throw 0;
+    const r = await fetch('../prices.txt', { cache: 'no-cache', signal: AbortSignal.timeout(5000) }); if (!r.ok) throw 0;
     const buf = await r.arrayBuffer();
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder('windows-1251').decode(buf); } // старый Блокнот
     try { localStorage.setItem('sign-prices', text); } catch (e) {}

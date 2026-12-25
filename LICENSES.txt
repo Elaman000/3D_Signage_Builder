@@ -1,3 +1,20 @@
+ГЛАВНЫЙ САЙТ
+
+Onest (шрифт сайта): SIL Open Font License 1.1, https://openfontlicense.org
+Copyright The Onest Project Authors, https://github.com/googlefonts/onest
+
+Lucide (значки): ISC License, https://lucide.dev/license
+Simple Icons (значки соцсетей): CC0 1.0. Логотипы соцсетей принадлежат их владельцам.
+
+3D-модель автомобиля на картинке «Брендирование авто»: Car Concept,
+Eric Chadwick / Darmstadt Graphics Group GmbH, по модели Unity Fan (CC0).
+Лицензия CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Источник: https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+Изменения: цвет кузова, оклейка WeSoft, освещение и сцена.
+
+
+КОНСТРУКТОР (папка 3d_bukvy)
+
 opentype.js
 
 The MIT License (MIT)
@@ -22,4 +39,4 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 Material Design Icons: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
-Шрифты вывесок (js/f) и сайта (fonts): SIL Open Font License 1.1, https://openfontlicense.org. Roboto Slab: Apache License 2.0. Авторские права указаны внутри файлов шрифтов.
+Шрифты вывесок (3d_bukvy/js/f) и конструктора (3d_bukvy/fonts): SIL Open Font License 1.1, https://openfontlicense.org. Roboto Slab: Apache License 2.0. Авторские права указаны внутри файлов шрифтов.

@@ -9,6 +9,7 @@ window.SIGN_CONFIG = {
   whatsapp: '',                 // номер для WhatsApp, только цифры: '996700123456'
   telegram: '',                 // имя в Telegram без @
   leadUrl: '',                  // адрес скрипта заявок (папка zayavki)
+  visits: true,                 // сообщать в Telegram о посещениях
   address: '',                  // адрес цеха или офиса
   currency: 'сом',
 
