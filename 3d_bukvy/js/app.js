@@ -53,7 +53,7 @@ const DEF = {
   ],
   tall: false, was: '', depth: 8,
   stroke: { on: false, w: 2, color: '#e3141c' },
-  back: { type: 'none', pad: 12, color: '#0c0d0f' },
+  back: { type: 'none', pad: 12, w: 0, h: 0, color: '#0c0d0f' },
   mount: { on: true, h: 'low' },
   ship: { to: 'city', region: CFG.regions[0].id, town: '', addr: '' },
   service: true
@@ -68,8 +68,8 @@ function merge(def, v) {
   if (typeof def === 'string' && def[0] === '#') return /^#[0-9a-f]{6}$/i.test(v) ? v : def;
   return v;
 }
-const LIM = { 'wall.w': [50, 5000], 'wall.h': [20, 2000], depth: [2, 25], 'stroke.w': [0.5, 10], 'back.pad': [2, 80], fill: [30, 98], view: [-45, 45] };
-const limOf = p => LIM[p] || (/size$/.test(p) ? [5, 300] : /gap$/.test(p) ? [-5, 60] : /d[xy]$/.test(p) ? [-3000, 3000] : /turn$/.test(p) ? [-180, 180] : [0, 255]);
+const LIM = { 'wall.w': [50, 5000], 'wall.h': [20, 2000], depth: [2, 25], 'stroke.w': [0.5, 10], 'back.pad': [2, 5000], 'back.w': [0, 5000], 'back.h': [0, 2000], fill: [30, 98], view: [-45, 45] };
+const limOf = p => backOf(p)?.lim || LIM[p] || (/size$/.test(p) ? [5, 300] : /gap$/.test(p) ? [-5, 60] : /d[xy]$/.test(p) ? [-3000, 3000] : /turn$/.test(p) ? [-180, 180] : [0, 255]);
 const COMMON = ['side', 'light', 'led']; // раньше борт и свет были общими: старые макеты и ссылки переносим на каждый элемент
 const upgrade = s => isObj(s) && COMMON.some(k => typeof s[k] === 'string') ? { ...s, it: [0, 1, 2].map(n => ({ ...Object.fromEntries(COMMON.filter(k => typeof s[k] === 'string').map(k => [k, s[k]])), ...(isObj(s.it?.[n]) ? s.it[n] : {}) })) } : s;
 function sane(s) {
@@ -213,7 +213,30 @@ function placed(s, out) { // сдвиги клиента и общий габа�
   const box = v.length ? { x1: Math.min(...v.map(o => o.x - o.g.w / 2)) - sw, x2: Math.max(...v.map(o => o.x + o.g.w / 2)) + sw, y1: Math.min(...v.map(o => o.y + o.g.top)) - sw, y2: Math.max(...v.map(o => o.y + o.g.bot)) + sw } : { x1: W/2, x2: W/2, y1: H/2, y2: H/2 };
   return { items: v, box };
 }
-const signBox = (s, b) => { const t = s.back.type, p = t === 'none' ? 0 : s.back.pad, px = t === 'frame' && isV(s) ? 0 : p, py = t === 'frame' && !isV(s) ? 0 : p; return { x1: b.x1 - px, y1: b.y1 - py, x2: b.x2 + px, y2: b.y2 + py }; };
+/* Подложка растёт до краёв места и за них не выходит. Буквы от неё не зависят.
+   Длина и высота прямоугольника: 0 — по отступу от букв, число — свой размер, см. */
+function signBox(s, b) {
+  const t = s.back.type, v = isV(s); if (t === 'none') return b;
+  const side = (a, c, L, own, on) => { if (!on) return [a, c];
+    if (t === 'rect') { const w = Math.max(own || c - a + 2 * s.back.pad, c - a + 4), x = clamp((a + c - w) / 2, 0, Math.max(0, L - w)); return [Math.min(a, x), Math.max(c, Math.min(L, x + w))]; }
+    return [Math.min(a, Math.max(0, a - s.back.pad)), Math.max(c, Math.min(L, c + s.back.pad))]; };
+  const [x1, x2] = side(b.x1, b.x2, s.wall.w, s.back.w, t !== 'frame' || !v), [y1, y2] = side(b.y1, b.y2, s.wall.h, s.back.h, t !== 'frame' || v);
+  return { x1, y1, x2, y2 };
+}
+function backOf(p) { // пределы и настоящее значение для полей подложки
+  if (!/^back\.(pad|w|h)$/.test(p)) return null;
+  const b = place(S).box, W = S.wall, n = signBox(S, b), gx = [b.x1, W.w - b.x2], gy = [b.y1, W.h - b.y2];
+  if (p === 'back.w') return { lim: [Math.min(W.w, Math.ceil(b.x2 - b.x1 + 4)), W.w], v: Math.min(W.w, Math.round(n.x2 - n.x1)) };
+  if (p === 'back.h') return { lim: [Math.min(W.h, Math.ceil(b.y2 - b.y1 + 4)), W.h], v: Math.min(W.h, Math.round(n.y2 - n.y1)) };
+  const t = S.back.type, max = Math.max(2, Math.ceil(Math.max(...(t === 'rect' ? [(gx[0] + gx[1]) / 2, (gy[0] + gy[1]) / 2] : t !== 'frame' ? [...gx, ...gy] : isV(S) ? gy : gx)))); return { lim: [2, max], v: Math.min(S.back.pad, max) };
+}
+function backEdge() { // что сказать, когда подложка дошла до края места
+  const t = S.back.type, pl = place(S); if (t === 'none' || !pl.items.length) return '';
+  const b = signBox(S, pl.box), W = S.wall, l = b.x1 < .5, r = b.x2 > W.w - .5, u = b.y1 < .5, d = b.y2 > W.h - .5, v = isV(S);
+  if (t === 'frame') return (v ? u || d : l || r) ? T('Каркас дошёл до края места.') : '';
+  const x = t === 'rect' ? l && r : l || r, y = t === 'rect' ? u && d : u || d; // прямоугольник у края сдвигается, контур обрезается
+  return t === 'rect' && x && y ? T('Подложка закрывает всё место.') : x && y ? T('Подложка дошла до края места по длине и по высоте.') : x ? T('Подложка дошла до края места по длине.') : y ? T('Подложка дошла до края места по высоте.') : '';
+}
 function frame(s, items, box) { // каркас: трубы вдоль букв и перемычки к стене
   const v = isV(s), b = signBox(s, box), rows = items.filter(o => o.i < 2), base = rows.length ? rows : items, t = clamp(Math.max(...base.map(o => o.g.H)) * .09, 2, 5);
   const [a1, a2] = v ? [b.y1, b.y2] : [b.x1, b.x2], at = base.flatMap(o => { const c = v ? o.x : o.y, h = o.g.H; return h < 22 ? [c] : [c - h * .22, c + h * .22]; }).sort((x, y) => x - y);
@@ -221,15 +244,14 @@ function frame(s, items, box) { // каркас: трубы вдоль букв 
   const R = (l1, l2, c, w) => v ? [c - w / 2, l1, w, l2 - l1] : [l1, c - w / 2, l2 - l1, w], Q = (c, l1, l2, w) => v ? [l1, c - w / 2, l2 - l1, w] : [c - w / 2, l1, w, l2 - l1];
   return { t, v, ties: ties.map(x => Q(x, c1, c2, t * .8)), pads: ties.flatMap(x => [c1, c2].map(c => Q(x, c - t * .55, c + t * .55, t * 2))), rails: at.map(c => R(a1, a2, c, t)), m: (at.length * (a2 - a1) + n * (c2 - c1)) / 100 };
 }
-function fit(s, keep) { // высота букв от размера стены, расположения и длины текста
+function fit(s, keep) { // высота букв от размера стены, расположения и длины текста; подложка на неё не влияет
   const f = s.fill / 100, off = s.it.map(i => [i.dx, i.dy]);
   const L = layoutOf(s); let H = L.v ? Math.min(s.wall.w * f * .8, s.wall.h * f * .6) : s.wall.h * f * .6 / (L.rows.length > 1 ? 1.15 + L.k : 1);
-  if (!L.v && /rect|contour/.test(s.back.type)) H = Math.min(H, (s.wall.h * .92 - 2 * s.back.pad) / (L.rows.length > 1 ? 1.4 + L.k : 1.2));
   for (let n = 0; n < (L.v ? 14 : 5); n++) {
     H = clamp(H, 5, 300); s.it[0].size = Math.floor(H); s.it[1].size = Math.max(5, Math.floor(H * (L.k || .38)));
     s.it[2].size = Math.min(300, Math.round(H * (L.rows.length > 1 ? 1.5 : 1.2)));
     s.it.forEach(i => { i.dx = i.dy = 0; });
-    const b = signBox(s, place(s).box), w = b.x2 - b.x1, h = b.y2 - b.y1;
+    const b = place(s).box, w = b.x2 - b.x1, h = b.y2 - b.y1;
     const k = Math.min(s.wall.w * f / w, s.wall.h * f / h); if (k >= 1) break; H *= k * .98;
   }
   if (keep) s.it.forEach((i, n) => { [i.dx, i.dy] = off[n]; });
@@ -401,6 +423,7 @@ const num = (path, label, tip, step = 1) => `<div class="f">${lab(label, tip, pa
 const rng = (path, label, tip, a, b, step = 1) => `<div class="f">${lab(label, tip, path)}<div class="rng"><input type="range" data-b="${path}" min="${a}" max="${b}" step="${step}" aria-label="${label}">${inp(path, step)}</div></div>`;
 const swatches = (path, label, list) => list.map(c => { const [h, t] = Array.isArray(c) ? [c[0], T(c[1])] : [c, c]; return `<button type="button" data-set="${path}" data-v="${h}" style="background:${h}" aria-label="${label}: ${t}"></button>`; }).join('');
 const col = (path, label, tip, list) => `${lab(label, tip)}<div class="sw">${swatches(path, label, list)}<span class="own" data-tip="${T('Свой цвет')}"><input type="color" data-b="${path}" aria-label="${T`${label}: свой цвет`}"></span></div>`;
+const edge = `<div class="edge" id="edge" role="status" hidden><p></p><button type="button" class="second" data-tab="place">${T('Размер места')}</button></div>`;
 const wallFields = () => `${seg('wall.kind', [['parapet', T('Парапет')], ['wall', T('Стена')]], 'o2')}
   <div class="two">${num('wall.w', T('Ширина, см'), T('Меряйте только ровную часть, где встанут буквы.'))}${num('wall.h', T('Высота, см'), T('От нижнего до верхнего края свободного места.'))}</div>
   <div class="orient" role="status"><p>${T('Ширина меньше высоты, поэтому текст стоит столбиком.')}</p><button type="button" class="second" data-row>${T('Поставить строкой')}</button></div>
@@ -457,8 +480,8 @@ const BODY = {
     <div id="strokeF">${rng('stroke.w', T('Толщина обводки, см'), '', .5, 10, .5)}${col('stroke.color', T('Цвет обводки'), '', FACE)}</div>`,
   light: () => `${lightSeg()}<div class="lt" id="lt"></div><div id="ledF">${col(`it.${lightAt()}.led`, T('Цвет света'), T('Цвет диодов. Белое лицо покажет его точно, цветное изменит оттенок.'), LEDS)}</div><table class="br" id="lsum"></table>`,
   back: () => `${seg('back.type', BACKS.map(([k, t]) => [k, T(t)]), 'o2')}
-    <div id="backF">${S.back.type === 'frame' ? `<p class="hint">${T('Буквы держатся на сваренных трубах, каркас крепится к стене.')}</p>${rng('back.pad', T('Выступ каркаса за буквы, см'), T('На сколько трубы длиннее вывески с каждой стороны.'), 2, 80)}${col('back.color', T('Цвет каркаса'), '', FACE)}`
-      : `${rng('back.pad', T('Отступ от букв, см'), T('Сколько панели видно вокруг букв.'), 2, 80)}${col('back.color', T('Цвет подложки'), '', FACE)}`}</div>`,
+    <div id="backF">${S.back.type === 'frame' ? `<p class="hint">${T('Буквы держатся на сваренных трубах, каркас крепится к стене.')}</p>${rng('back.pad', T('Выступ каркаса за буквы, см'), T('На сколько трубы длиннее вывески с каждой стороны.'), ...limOf('back.pad'))}${edge}${col('back.color', T('Цвет каркаса'), '', FACE)}`
+      : `${rng('back.pad', T('Отступ от букв, см'), T('Одинаковый отступ со всех сторон. Можно увеличивать до краёв места.'), ...limOf('back.pad'))}${S.back.type === 'rect' ? rng('back.w', T('Длина подложки, см'), T('От длины вывески до длины места.'), ...limOf('back.w')) + rng('back.h', T('Высота подложки, см'), T('От высоты вывески до высоты места.'), ...limOf('back.h')) : ''}${edge}${col('back.color', T('Цвет подложки'), '', FACE)}`}</div>`,
   order: () => `${lab(T('Куда'))}${seg('ship.to', [['city', T(CFG.city)], ['region', T('Регион')]], 'o2')}
     <div id="regF"><div class="f">${lab(T('Регион'), '', 'region')}<select id="region" data-b="ship.region">${CFG.regions.map(r => `<option value="${r.id}">${T(r.name)}</option>`).join('')}</select></div>
     <div class="f">${lab(T('Город или село'), '', 'town')}<input type="text" id="town" data-b="ship.town" maxlength="60" autocomplete="off"></div></div>
@@ -518,7 +541,8 @@ function lightPics() {
   document.querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-pressed', b.dataset.look === look));
 }
 function sync() { // значения полей из состояния
-  document.querySelectorAll('[data-b]').forEach(e => { if (e === document.activeElement && e.type !== 'range' && e.type !== 'color') return; const v = String(get(S, e.dataset.b)); if (e.value !== v) e.value = v; });
+  document.querySelectorAll('[data-b^="back."]').forEach(e => { const k = backOf(e.dataset.b); if (k) [e.min, e.max] = k.lim; });
+  document.querySelectorAll('[data-b]').forEach(e => { if (e === document.activeElement && e.type !== 'range' && e.type !== 'color') return; const v = String(backOf(e.dataset.b)?.v ?? get(S, e.dataset.b)); if (e.value !== v) e.value = v; });
   document.querySelectorAll('[data-rgb]').forEach(e => { if (e !== document.activeElement) e.value = rgb(S.wall.color)[e.dataset.rgb]; });
   document.querySelectorAll('[data-set]').forEach(e => e.setAttribute('aria-pressed', String(get(S, e.dataset.set)) === e.dataset.v));
   document.querySelectorAll('[data-layout]').forEach(e => e.setAttribute('aria-pressed', (S.step > 1 || S.was) && S.layout === e.dataset.layout)); document.querySelectorAll('.orient').forEach(e => { e.hidden = !turned(); });
@@ -529,7 +553,7 @@ function sync() { // значения полей из состояния
     if ($('#mseg').dataset.k !== k) { $('#mseg').dataset.k = k; $('#mseg').innerHTML = seg('mount.on', far ? [[false, T('Только отправка')], [true, T('Отправка и установка')]] : [[true, T('С установкой')], [false, T('Без установки')]], 'o2'); $('#mseg').querySelectorAll('[data-set]').forEach(e => e.setAttribute('aria-pressed', String(S.mount.on) === e.dataset.v)); }
     $('#mhint').textContent = far ? T`Установка в регионе от ${money(reg.mount)}. ${reg.ship === null ? T('Стоимость отправки уточнит менеджер.') : T`Отправка ${money(reg.ship)}.`}` : ''; h('#mhint', !far); }
   h('#strokeF', !S.stroke.on); h('#ledF', S.it[lightAt()].light === 'none'); syncTurn();
-  document.querySelectorAll('[data-light]').forEach(e => e.setAttribute('aria-pressed', S.it[lightAt()].light === e.dataset.light)); document.querySelectorAll('[data-lit]').forEach(e => e.setAttribute('aria-pressed', e.dataset.lit === (lightOne() ? String(S.sel) : 'all'))); h('#backF', S.back.type === 'none'); h('#mountF', !S.mount.on);
+  document.querySelectorAll('[data-light]').forEach(e => e.setAttribute('aria-pressed', S.it[lightAt()].light === e.dataset.light)); document.querySelectorAll('[data-lit]').forEach(e => e.setAttribute('aria-pressed', e.dataset.lit === (lightOne() ? String(S.sel) : 'all'))); h('#backF', S.back.type === 'none'); if ($('#edge')) { const m = backEdge(); h('#edge', !m); if (m) $('#edge p').textContent = m + ' ' + T('Дальше края увеличить нельзя. Нужно больше? Увеличьте размер места.'); } h('#mountF', !S.mount.on);
   $('#zoom').setAttribute('aria-pressed', S.zoom); $('#undo').disabled = hist.length < 2; $('#fit').hidden = S.auto; $('#center').hidden = !S.it.some(i => i.dx || i.dy);
 }
 function warnings(p) {
@@ -632,6 +656,7 @@ function assign(path, v) {
   else if (typeof old === 'number') { v = parseFloat(String(v).replace(',', '.')); if (!isFinite(v)) return; }
   if (path === 'wall.kind' && v !== old && S.step === 1) Object.assign(S.wall, v === 'wall' ? { w: 500, h: 300 } : { w: 600, h: 120 });
   set(S, path, v);
+  if (path === 'back.pad') S.back.w = S.back.h = 0; // общий отступ снова со всех сторон
   if (/size$/.test(path)) S.auto = false;
   if (path === 'wall.kind') orient(); else if (/^wall\.[wh]$/.test(path)) { clearTimeout(orient.t); orient.t = setTimeout(() => { if (orient()) changed(); }, 700); } // ждём, пока число допишут
   if (S.step === 1 && /^wall/.test(path)) fit(S);
@@ -642,13 +667,13 @@ document.addEventListener('input', e => {
   if (t.id === 'rotR' || t.id === 'rotN') { const v = parseFloat(t.value); if (v >= -180 && v <= 180) setTurn(v); return; }
   if (t.id === 'fq') { fq = t.value; fontPics(); return sync(); }
   if (t.dataset.b) { let v = t.value;
-    if (t.type === 'number') { const n = parseFloat(v), [a, b] = limOf(t.dataset.b); if (!(n >= a && n <= b)) return; }
+    if (t.type === 'number') { const n = parseFloat(v), [a, b] = limOf(t.dataset.b); if (n > b && backOf(t.dataset.b)) v = b; else if (!(n >= a && n <= b)) return; }
     assign(t.dataset.b, v); if ($('#sdlg').open) refreshSend(); if (/text$/.test(t.dataset.b)) { fontPics(); } changed(); }
   if (t.dataset.rgb) { const n = parseInt(t.value); if (!(n >= 0 && n <= 255)) return; const c = rgb(S.wall.color); c[t.dataset.rgb] = n; S.wall.color = hex(c); changed(); }
 });
 document.addEventListener('change', e => { // число вне пределов — подтянуть к границе
   const t = e.target; if (t.type !== 'number') return;
-  if (t.dataset.b) { const [a, b] = limOf(t.dataset.b), n = parseFloat(t.value); if (isFinite(n)) assign(t.dataset.b, clamp(n, a, b)); if (/^wall/.test(t.dataset.b)) orient(); t.value = get(S, t.dataset.b); changed(); }
+  if (t.dataset.b) { const [a, b] = limOf(t.dataset.b), n = parseFloat(t.value); if (isFinite(n)) assign(t.dataset.b, clamp(n, a, b)); if (/^wall/.test(t.dataset.b)) orient(); t.value = backOf(t.dataset.b)?.v ?? get(S, t.dataset.b); changed(); }
   if (t.dataset.rgb) { const c = rgb(S.wall.color), n = parseInt(t.value); if (isFinite(n)) c[t.dataset.rgb] = clamp(n, 0, 255); S.wall.color = hex(c); t.value = c[t.dataset.rgb]; changed(); }
 });
 document.addEventListener('click', e => {
@@ -774,8 +799,9 @@ function specs() { // данные заявки: для сообщения и д
   L.push([T('Схема'), T(LAYOUTS.find(l => l[0] === S.layout)[1]) + (turned ? T`, поворот букв: ${turned}` : '')]);
   L.push([T('Размер вывески'), T`${n1(b.x2 - b.x1)} × ${n1(b.y2 - b.y1)} см, глубина ${n1(S.depth)} см`]);
   if (S.stroke.on) L.push([T('Обводка'), T`${n1(S.stroke.w)} см, ${S.stroke.color}`]);
-  if (S.back.type === 'frame') L.push([T('Железный каркас'), T`${n1(frame(S, p.items, place(S).box).m)} м трубы, выступ ${n1(S.back.pad)} см, цвет ${S.back.color}`]);
-  else if (S.back.type !== 'none') L.push([T('Подложка'), T`${{ rect: T('прямоугольник'), contour: T('по контуру букв') }[S.back.type]}, отступ ${n1(S.back.pad)} см, ${S.back.color}`]);
+  if (S.back.type === 'frame') L.push([T('Железный каркас'), T`${n1(frame(S, p.items, place(S).box).m)} м трубы, выступ ${n1(backOf('back.pad').v)} см, цвет ${S.back.color}`]);
+  else if (S.back.type === 'rect') L.push([T('Подложка'), T`прямоугольник ${n1(b.x2 - b.x1)} × ${n1(b.y2 - b.y1)} см, цвет ${S.back.color}`]);
+  else if (S.back.type !== 'none') L.push([T('Подложка'), T`${T('по контуру букв')}, отступ ${n1(backOf('back.pad').v)} см, ${S.back.color}`]);
   L.push([T('Установка'), S.mount.on ? T`нужна, высота ${{ low: T('до 4 м'), mid: T('4–8 м'), high: T('выше 8 м') }[S.mount.h]}` : far ? T('не нужна, только отправка') : T('не нужна')]);
   L.push([T('Сервисная гарантия'), S.service ? T('1 год') : T('без гарантии')]);
   return { L, sum: money(p.total) + (p.open ? T(' без стоимости отправки') : '') };
@@ -883,6 +909,7 @@ if (!init) try { init = JSON.parse(localStorage.getItem('sign-v2')); } catch (e)
 S = init ? sane(init) : clone(DEF); if (shared) { S.step = 2; seenTour = true; }
 if (!shared && S.step === 1) ['Кофейня', 'выпечка и завтраки'].forEach((k, i) => { if (T.all(k).includes(S.it[i].text)) S.it[i].text = T(k); }); // пример текста на выбранном языке
 Promise.all([loadFont('montserrat'), loadFont('rubik'), loadUsed(S)]).then(() => {
+  if (shared && S.back.type !== 'none' && init.back?.w === undefined && init.it?.[0]?.size) S.auto = false; // старая ссылка с подложкой: размер букв остаётся как в заявке
   if (!init || S.auto) fit(S, !!init);
   route(true); save(); addEventListener('hashchange', () => route());
   const ro = new ResizeObserver(redraw); ro.observe(stage); ro.observe($('#hstage'));
