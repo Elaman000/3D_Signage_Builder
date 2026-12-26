@@ -45,6 +45,7 @@ input[type=color]::-webkit-color-swatch-wrapper{padding:5px}input[type=color]::-
 #home h2{font-size:clamp(34px,4.6vw,64px);text-transform:uppercase}
 #home>.hero{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;padding-top:20px;padding-bottom:40px}
 h1{grid-column:1/-1;font-size:clamp(38px,min(7vw,12.5vh),104px);text-transform:uppercase;line-height:1.06}
+#hstage{position:relative}#hstage svg{position:absolute;inset:0;width:100%;height:100%}
 .hstage{background:var(--g);border-radius:var(--r);min-height:420px;display:flex}
 .svgbox{flex:1;overflow:hidden}.svgbox svg{width:100%;height:100%;display:block}.svgbox text{font-family:Roboto,Arial,sans-serif}
 .hform h3{font-size:24px;margin-bottom:12px}.hform .main{width:100%;min-height:54px;font-size:17px}
@@ -100,6 +101,7 @@ footer{overflow:hidden;padding:40px 24px 0;max-width:1440px;margin:auto}
 .opts{display:grid;gap:6px;margin-bottom:16px}.o2{grid-template-columns:1fr 1fr}.o3{grid-template-columns:repeat(3,1fr)}.opts button{padding:8px 6px;line-height:1.25;font-size:15px}
 .sw{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px}.sw button{width:32px;height:32px;min-height:0;padding:0;border-radius:9px;border:1px solid #ffffff40}.sw [aria-pressed=true]{outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 2px var(--k)}.sw input{width:32px;height:32px;border-radius:9px}.sw input::-webkit-color-swatch-wrapper{padding:0}
 .sw .own{position:relative}.sw .own{height:32px}.sw .own::after{content:"+";position:absolute;inset:7px;display:grid;place-items:center;pointer-events:none;font:700 15px/1 Roboto,sans-serif;color:#fff;background:var(--k);border-radius:50%}
+.orient{background:var(--softer);border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:15px;line-height:1.4}.orient p{margin:0 0 10px}.orient[hidden]{display:none}
 .hint{font-size:14px;line-height:1.45;color:var(--mute);margin:-6px 0 16px}
 .next{width:100%;display:flex;justify-content:space-between;align-items:center;margin-top:6px;min-height:50px}.next svg{width:20px;height:20px}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}.facts div{background:var(--softer);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--mute);line-height:1.35}.facts b{display:block;font:500 20px/1.25 Oswald,sans-serif;color:#fff;white-space:nowrap}

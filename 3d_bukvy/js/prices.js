@@ -55,7 +55,7 @@ if (typeof document !== 'undefined') (async () => {
   if (text) try { res = window.readPrices(text, C); } catch (e) { window.SIGN_CONFIG = JSON.parse(spare); res.bad.push('Файл не удалось прочитать. Работают запасные цены.'); }
   if (!from) res.bad.unshift('Файл prices.txt не загрузился. Если вы открыли сайт двойным щелчком, это нормально: проверяйте цены на сайте в интернете.');
   res.bad.forEach(t => console.warn('prices.txt: ' + t));
-  const s = document.createElement('script'); s.src = 'js/app.js?v=3'; document.body.append(s);
+  const s = document.createElement('script'); s.src = 'js/app.js?v=4'; document.body.append(s);
   if (/[?&]check/.test(location.search)) { // проверка файла для владельца
     const d = document.createElement('dialog'), add = (tag, t, p = d) => { const e = document.createElement(tag); e.textContent = t; p.append(e); return e; };
     const h = add('h2', res.bad.length ? 'В prices.txt есть ошибки: ' + res.bad.length : 'prices.txt в порядке'); h.style.cssText = 'font-size:30px;margin-bottom:12px;outline:0'; h.tabIndex = -1; h.autofocus = true;

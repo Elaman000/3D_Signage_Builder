@@ -51,7 +51,7 @@ const DEF = {
     { text: T('выпечка и завтраки'), font: 'rubik', size: 18, gap: 0, face: '#ffffff', side: '#2b2f33', light: 'none', led: '#ffffff', turn: 0, rot: '', dx: 0, dy: 0 },
     { icon: 'coffee', size: 60, face: '#ffffff', side: '#2b2f33', light: 'none', led: '#ffffff', dx: 0, dy: 0 }
   ],
-  depth: 8,
+  tall: false, was: '', depth: 8,
   stroke: { on: false, w: 2, color: '#e3141c' },
   back: { type: 'none', pad: 12, color: '#0c0d0f' },
   mount: { on: true, h: 'low' },
@@ -77,7 +77,7 @@ function sane(s) {
   for (const p in LIM) set(o, p, clamp(get(o, p), ...LIM[p]));
   o.it.forEach(i => { i.size = clamp(i.size, 5, 300); if ('gap' in i) i.gap = clamp(i.gap, -5, 60);
     if ('text' in i) { i.text = i.text.slice(0, 40); i.font = has(SIGN_FONTS, i.font, 'montserrat'); i.turn = clamp(Math.round(i.turn), -180, 180); if (!/^[-\d,]*$/.test(i.rot) || i.rot.length > 200) i.rot = ''; } else i.icon = has(SIGN_ICONS, i.icon, 'coffee'); });
-  o.layout = has(LAYOUTS, o.layout, 'center'); o.it.forEach(i => { i.light = has(LIGHTS, i.light, 'none'); }); o.back.type = o.back.type === 'pill' ? 'rect' : has(BACKS, o.back.type, 'none');
+  o.layout = has(LAYOUTS, o.layout, 'center'); o.it.forEach(i => { i.light = has(LIGHTS, i.light, 'none'); }); o.was = has(LAYOUTS, o.was, ''); if (typeof s?.tall !== 'boolean') o.tall = o.wall.w < o.wall.h; o.back.type = o.back.type === 'pill' ? 'rect' : has(BACKS, o.back.type, 'none');
   o.ship.region = has(CFG.regions, o.ship.region, CFG.regions[0].id); o.ship.town = o.ship.town.slice(0, 60); o.ship.addr = o.ship.addr.slice(0, 200); if (o.ship.to !== 'region') o.ship.to = 'city';
   if (!P.mountHeight[o.mount.h]) o.mount.h = 'low';
   if (!active(o).includes(o.sel)) o.sel = 0;
@@ -178,6 +178,14 @@ function geom(i, L) { // контур одной строки, столбика 
 const layoutOf = s => LAYOUTS.find(l => l[0] === s.layout)[2];
 const isV = s => !!layoutOf(s).v, litAny = s => active(s).some(i => s.it[i].light !== 'none');
 function setLayout(s, id) { s.layout = id; const t = layoutOf(s).turn; if (t) t.forEach((a, n) => { s.it[n].turn = a; s.it[n].rot = ''; }); }
+/* Ширина места меньше высоты: текст сам встаёт столбиком. Место снова стало широким: возвращается прежняя схема.
+   Срабатывает только в момент, когда место из широкого стало узким или наоборот, поэтому ручной выбор клиента не сбивается. */
+function orient() {
+  clearTimeout(orient.t); const tall = S.wall.w < S.wall.h; if (tall === S.tall) return false; S.tall = tall; let to = S.layout;
+  if (tall) { S.was = S.layout; const L = layoutOf(S); if (!L.v) to = L.rows.length > 1 ? 'vertDesc' : L.icon ? 'vertIcon' : 'vert'; } else if (isV(S)) to = S.was || 'center';
+  if (to === S.layout) return false; setLayout(S, to); S.sel = 0; rl = -1; S.auto = true; fit(S); return true;
+}
+const turned = () => S.tall && isV(S) && !!S.was && !LAYOUTS.find(l => l[0] === S.was)[2].v; // столбик выбран автоматически
 const active = s => { const L = layoutOf(s); return L.icon ? [...L.rows, 2] : L.rows; };
 function place(s) { // координаты центров на стене
   const L = layoutOf(s), W = s.wall.w, H = s.wall.h, G = L.rows.map(i => geom(s.it[i], L)), out = [];
@@ -395,6 +403,7 @@ const swatches = (path, label, list) => list.map(c => { const [h, t] = Array.isA
 const col = (path, label, tip, list) => `${lab(label, tip)}<div class="sw">${swatches(path, label, list)}<span class="own" data-tip="${T('Свой цвет')}"><input type="color" data-b="${path}" aria-label="${T`${label}: свой цвет`}"></span></div>`;
 const wallFields = () => `${seg('wall.kind', [['parapet', T('Парапет')], ['wall', T('Стена')]], 'o2')}
   <div class="two">${num('wall.w', T('Ширина, см'), T('Меряйте только ровную часть, где встанут буквы.'))}${num('wall.h', T('Высота, см'), T('От нижнего до верхнего края свободного места.'))}</div>
+  <div class="orient" role="status"><p>${T('Ширина меньше высоты, поэтому текст стоит столбиком.')}</p><button type="button" class="second" data-row>${T('Поставить строкой')}</button></div>
   ${lab(T('Цвет стены в RGB'), T('Код цвета из трёх чисел от 0 до 255. Не знаете код? Нажмите готовый цвет ниже.'))}
   <div class="three"><input type="color" data-b="wall.color" aria-label="${T('Цвет стены')}">${['R', 'G', 'B'].map((c, i) => `<label><span>${c}</span><input type="number" id="rgb${c}" data-rgb="${i}" min="0" max="255" inputmode="numeric" aria-label="${T('Цвет стены')}, ${c}"></label>`).join('')}</div>
   <div class="sw">${swatches('wall.color', T('Цвет стены'), WALLS)}</div>`;
@@ -512,7 +521,7 @@ function sync() { // значения полей из состояния
   document.querySelectorAll('[data-b]').forEach(e => { if (e === document.activeElement && e.type !== 'range' && e.type !== 'color') return; const v = String(get(S, e.dataset.b)); if (e.value !== v) e.value = v; });
   document.querySelectorAll('[data-rgb]').forEach(e => { if (e !== document.activeElement) e.value = rgb(S.wall.color)[e.dataset.rgb]; });
   document.querySelectorAll('[data-set]').forEach(e => e.setAttribute('aria-pressed', String(get(S, e.dataset.set)) === e.dataset.v));
-  document.querySelectorAll('[data-layout]').forEach(e => e.setAttribute('aria-pressed', S.step > 1 && S.layout === e.dataset.layout));
+  document.querySelectorAll('[data-layout]').forEach(e => e.setAttribute('aria-pressed', (S.step > 1 || S.was) && S.layout === e.dataset.layout)); document.querySelectorAll('.orient').forEach(e => { e.hidden = !turned(); });
   document.querySelectorAll('[data-night]').forEach(e => e.setAttribute('aria-pressed', S.night === (e.dataset.night === '1')));
   const h = (id, v) => { const e = $(id); if (e) e.hidden = v; };
   h('#autoF', !S.auto); h('#manF', S.auto); h('#regF', S.ship.to !== 'region');
@@ -565,7 +574,7 @@ const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(dr
 function changed(rec = true) {
   if (S.auto && S.step > 1) fit(S, true);
   sync(); redraw();
-  if (rec) { clearTimeout(changed.t); changed.t = setTimeout(save, 300); }
+  if (rec) { clearTimeout(changed.t); changed.t = setTimeout(save, (S.wall.w < S.wall.h) !== S.tall ? 1100 : 300); } // схема ещё сменится: не сохраняем промежуточный вид
 }
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 function save() {
@@ -624,6 +633,7 @@ function assign(path, v) {
   if (path === 'wall.kind' && v !== old && S.step === 1) Object.assign(S.wall, v === 'wall' ? { w: 500, h: 300 } : { w: 600, h: 120 });
   set(S, path, v);
   if (/size$/.test(path)) S.auto = false;
+  if (path === 'wall.kind') orient(); else if (/^wall\.[wh]$/.test(path)) { clearTimeout(orient.t); orient.t = setTimeout(() => { if (orient()) changed(); }, 700); } // ждём, пока число допишут
   if (S.step === 1 && /^wall/.test(path)) fit(S);
   if (/led$/.test(path)) setEach('led', v);
 }
@@ -638,7 +648,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => { // число вне пределов — подтянуть к границе
   const t = e.target; if (t.type !== 'number') return;
-  if (t.dataset.b) { const [a, b] = limOf(t.dataset.b), n = parseFloat(t.value); if (isFinite(n)) assign(t.dataset.b, clamp(n, a, b)); t.value = get(S, t.dataset.b); changed(); }
+  if (t.dataset.b) { const [a, b] = limOf(t.dataset.b), n = parseFloat(t.value); if (isFinite(n)) assign(t.dataset.b, clamp(n, a, b)); if (/^wall/.test(t.dataset.b)) orient(); t.value = get(S, t.dataset.b); changed(); }
   if (t.dataset.rgb) { const c = rgb(S.wall.color), n = parseInt(t.value); if (isFinite(n)) c[t.dataset.rgb] = clamp(n, 0, 255); S.wall.color = hex(c); t.value = c[t.dataset.rgb]; changed(); }
 });
 document.addEventListener('click', e => {
@@ -665,7 +675,8 @@ document.addEventListener('click', e => {
   if (b.id === 'fbtn') { fopen = !fopen; fontPics(); return sync(); }
   if (b.dataset.fcat) { fcat = b.dataset.fcat; fontPics(); return sync(); }
   if (b.dataset.night) { S.night = b.dataset.night === '1'; return changed(); }
-  if (b.id === 'next') { if (S.step > 1) return open(); layoutPics($('#layouts')); return $('#ldlg').showModal(); }
+  if (b.id === 'next') { if (S.step > 1) return open(); orient(); layoutPics($('#layouts')); return $('#ldlg').showModal(); }
+  if (b.dataset.row !== undefined) { setLayout(S, S.was); S.sel = 0; S.auto = true; fit(S); return changed(); }
   if (b.dataset.vert) { if (isV(S) === (b.dataset.vert === '1')) return; setLayout(S, b.dataset.vert === '1' ? 'vert' : 'center'); S.sel = 0; rl = -1; S.auto = true; fit(S); buildPanel(true); return changed(); }
   if (b.dataset.layout) { setLayout(S, b.dataset.layout); S.sel = 0; rl = -1; S.auto = true; fit(S);
     if (view === 'home') { S.step = 2; $('#ldlg').close(); fit(S); save(); return open('text'); }
@@ -697,9 +708,9 @@ for (const ev of ['pointerup', 'pointercancel']) stage.addEventListener(ev, () =
 
 function layoutPics(el) {
   const pic = ([id, t]) => { const s = clone(S); if (id !== S.layout) setLayout(s, id); s.it.forEach(i => { i.light = 'none'; }); s.night = false; s.view = 0; s.depth = 2; s.back.type = 'none'; s.wall.tex = 'smooth'; if (!s.it[0].text.trim()) s.it[0].text = T('Вывеска'); if (!s.it[1].text.trim()) s.it[1].text = T('подпись'); s.auto = true; fit(s);
-    const v = isV(s), vw = v ? Math.min(s.wall.w, s.wall.h * 2.5) : s.wall.w, { items } = place(s); return `<button type="button" data-layout="${id}" aria-pressed="${S.step > 1 && S.layout === id}"><svg viewBox="${r3((s.wall.w - vw) / 2)} 0 ${r3(vw)} ${s.wall.h}" aria-hidden="true"><rect width="${s.wall.w}" height="${s.wall.h}" fill="${s.wall.color}"/>${items.map(o => `<path transform="translate(${o.x} ${o.y})" d="${o.g.d}" fill="${o.face}"/>`).join('')}</svg><span>${T(t)}<br><b>${T`буква ${n1(s.it[0].size)} см`}</b></span></button>`; };
+    const v = isV(s), vw = v ? Math.min(s.wall.w, s.wall.h * 2.5) : s.wall.w, { items } = place(s); return `<button type="button" data-layout="${id}" aria-pressed="${!!(S.step > 1 || S.was) && S.layout === id}"><svg viewBox="${r3((s.wall.w - vw) / 2)} 0 ${r3(vw)} ${s.wall.h}" aria-hidden="true"><rect width="${s.wall.w}" height="${s.wall.h}" fill="${s.wall.color}"/>${items.map(o => `<path transform="translate(${o.x} ${o.y})" d="${o.g.d}" fill="${o.face}"/>`).join('')}</svg><span>${T(t)}<br><b>${T`буква ${n1(s.it[0].size)} см`}</b></span></button>`; };
   if (el.id === 'lay2') { el.innerHTML = LAYOUTS.filter(l => !!l[2].v === isV(S)).map(pic).join(''); return; }
-  el.innerHTML = [['Строкой', false], ['Столбиком', true]].map(([t, v]) => `<h3 class="sub">${T(t)}</h3>` + LAYOUTS.filter(l => !!l[2].v === v).map(pic).join('')).join('');
+  el.innerHTML = [['Строкой', false], ['Столбиком', true]].sort((a, b) => isV(S) ? b[1] - a[1] : 0).map(([t, v]) => `<h3 class="sub">${T(t)}</h3>` + LAYOUTS.filter(l => !!l[2].v === v).map(pic).join('')).join('');
 }
 
 /* ---------- отправка ---------- */
